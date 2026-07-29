@@ -38,7 +38,8 @@ jobs:
         run: |
           $files = @(
             'installer/output/*.exe',
-            'outer-wilds-telemetry/artifacts/*.zip'
+            'outer-wilds-telemetry/artifacts/*.zip',
+            'artifacts/sodalis/*.pdb'
           ) | Get-ChildItem
           $files | Get-FileHash -Algorithm SHA256 |
             ForEach-Object { "$($_.Hash.ToLower())  $($_.Path | Split-Path -Leaf)" } |
