@@ -16,7 +16,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 9.0.x
-      - run: .\scripts\build.ps1
+      - name: Build companion
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          .\scripts\build.ps1 -BuildVersion $version
       - run: .\outer-wilds-telemetry\scripts\package.ps1 -Configuration Release
       - name: Prepare telemetry installer files
         shell: pwsh

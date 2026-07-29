@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [string]$BuildVersion
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,13 +24,21 @@ try {
         }
     }
 
-    dotnet publish $project `
-        --configuration Release `
-        --runtime win-x64 `
-        --self-contained true `
-        --output $output `
-        -p:PublishSingleFile=true `
-        -p:IncludeNativeLibrariesForSelfExtract=true
+    $publishArguments = @(
+        'publish',
+        $project,
+        '--configuration', 'Release',
+        '--runtime', 'win-x64',
+        '--self-contained', 'true',
+        '--output', $output,
+        '-p:PublishSingleFile=true',
+        '-p:IncludeNativeLibrariesForSelfExtract=true'
+    )
+    if (-not [string]::IsNullOrWhiteSpace($BuildVersion)) {
+        $publishArguments += "-p:Version=$BuildVersion"
+    }
+
+    dotnet @publishArguments
     if ($LASTEXITCODE -ne 0) {
         throw "dotnet publish failed with exit code $LASTEXITCODE"
     }
