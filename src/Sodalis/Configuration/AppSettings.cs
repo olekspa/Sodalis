@@ -11,12 +11,6 @@ public sealed class AppSettings
     public string? OwmlLauncherPath { get; init; }
     public int GameStartupTimeoutSeconds { get; init; } = 90;
     public string CaptureBackend { get; init; } = "desktop";
-    public double AnalysisFramesPerSecond { get; init; } = 2.0;
-    public int BaselineCaptureSeconds { get; init; } = 20;
-    public int AutomaticCooldownSeconds { get; init; } = 10;
-    public int StableSceneMilliseconds { get; init; } = 750;
-    public double MinimumSceneConfidence { get; init; } = 0.72;
-    public double DuplicateThreshold { get; init; } = 0.08;
     public int MaximumLongEdgePixels { get; init; } = 2048;
     public int JpegQuality { get; init; } = 85;
     public bool VisualCenterCropEnabled { get; init; } = true;
@@ -27,24 +21,16 @@ public sealed class AppSettings
     public int DeliveredFrameRetentionCount { get; init; } = 32;
     public int DeliveredFrameTtlMinutes { get; init; } = 360;
     public int SessionSummaryRetentionCount { get; init; } = 50;
-    public string GlobalHotkey { get; init; } = "Ctrl+Shift+F9";
-    public bool NativeVoicePulseEnabled { get; init; }
-    public string NativeVoicePhysicalMicrophoneContains { get; init; } = "Windows default";
-    public string NativeVoiceCablePlaybackContains { get; init; } = "CABLE Input";
-    public string[] NativeVoiceOutputProcessNames { get; init; } = ["ChatGPT", "OpenAI", "Codex"];
-    public int NativeVoicePulseMinimumSeconds { get; init; } = 8;
-    public int NativeVoicePulseMaximumSeconds { get; init; } = 18;
+    public string OwnedVoicePhysicalMicrophoneContains { get; init; } = "Windows default";
+    public int OwnedVoiceHeartbeatMinimumSeconds { get; init; } = 8;
+    public int OwnedVoiceHeartbeatMaximumSeconds { get; init; } = 18;
     public int OwnedVoiceHeartbeatHardMaximumSeconds { get; init; } = 24;
-    public int NativeVoiceQuietMilliseconds { get; init; } = 1000;
+    public int OwnedVoiceQuietMilliseconds { get; init; } = 1000;
     public int OwnedVoiceActiveConversationWindowSeconds { get; init; } = 45;
     public int OwnedVoiceActiveConversationUtterances { get; init; } = 3;
     public int OwnedVoiceActiveQuietMilliseconds { get; init; } = 3000;
     public double OwnedVoiceMinimumSceneConfidence { get; init; } = 0.18;
-    public double NativeVoiceMicrophoneActivityThreshold { get; init; } = 0.025;
-    public double NativeVoiceOutputActivityThreshold { get; init; } = 0.015;
-    public string NativeVoicePulsePhrase { get; init; } =
-        "Sol, private suit-camera wake. Silently look now; continue observant, concise, "
-        + "proactive, naturally playful, visually grounded, and never say checking.";
+    public double OwnedVoiceMicrophoneActivityThreshold { get; init; } = 0.025;
     public string OwnedVoicePlaybackContains { get; init; } = "Windows default";
     public string OwnedVoiceRealtimeVoice { get; init; } = "sol";
     public string OwnedVoiceRealtimeVersion { get; init; } = "v3";
@@ -113,31 +99,6 @@ public sealed class AppSettings
                 "captureBackend must be either 'desktop' or 'windows-graphics-capture'.");
         }
 
-        if (AnalysisFramesPerSecond is < 0.1 or > 10)
-        {
-            throw new InvalidDataException("analysisFramesPerSecond must be between 0.1 and 10.");
-        }
-
-        if (BaselineCaptureSeconds is < 10 or > 600)
-        {
-            throw new InvalidDataException("baselineCaptureSeconds must be between 10 and 600.");
-        }
-
-        if (AutomaticCooldownSeconds is < 5 or > 600)
-        {
-            throw new InvalidDataException("automaticCooldownSeconds must be between 5 and 600.");
-        }
-
-        if (StableSceneMilliseconds is < 100 or > 5000)
-        {
-            throw new InvalidDataException("stableSceneMilliseconds must be between 100 and 5000.");
-        }
-
-        if (MinimumSceneConfidence is < 0 or > 1 || DuplicateThreshold is < 0 or > 1)
-        {
-            throw new InvalidDataException("Scene thresholds must be between 0 and 1.");
-        }
-
         if (MaximumLongEdgePixels is < 640 or > 3840)
         {
             throw new InvalidDataException("maximumLongEdgePixels must be between 640 and 3840.");
@@ -168,26 +129,26 @@ public sealed class AppSettings
                 "Delivered-frame and session-summary retention settings are out of range.");
         }
 
-        if (NativeVoicePulseMinimumSeconds is < 3 or > 600
-            || NativeVoicePulseMaximumSeconds < NativeVoicePulseMinimumSeconds
-            || NativeVoicePulseMaximumSeconds > 600
+        if (OwnedVoiceHeartbeatMinimumSeconds is < 3 or > 600
+            || OwnedVoiceHeartbeatMaximumSeconds < OwnedVoiceHeartbeatMinimumSeconds
+            || OwnedVoiceHeartbeatMaximumSeconds > 600
             || OwnedVoiceHeartbeatHardMaximumSeconds
-                < NativeVoicePulseMaximumSeconds
+                < OwnedVoiceHeartbeatMaximumSeconds
             || OwnedVoiceHeartbeatHardMaximumSeconds > 600)
         {
             throw new InvalidDataException(
                 "Owned Voice heartbeat seconds must be ordered and between 3 and 600.");
         }
 
-        if (NativeVoiceQuietMilliseconds is < 500 or > 10000)
+        if (OwnedVoiceQuietMilliseconds is < 500 or > 10000)
         {
             throw new InvalidDataException(
-                "nativeVoiceQuietMilliseconds must be between 500 and 10000.");
+                "ownedVoiceQuietMilliseconds must be between 500 and 10000.");
         }
 
         if (OwnedVoiceActiveConversationWindowSeconds is < 10 or > 300
             || OwnedVoiceActiveConversationUtterances is < 2 or > 20
-            || OwnedVoiceActiveQuietMilliseconds < NativeVoiceQuietMilliseconds
+            || OwnedVoiceActiveQuietMilliseconds < OwnedVoiceQuietMilliseconds
             || OwnedVoiceActiveQuietMilliseconds > 10000)
         {
             throw new InvalidDataException(
@@ -213,11 +174,10 @@ public sealed class AppSettings
                 "Owned Voice grounded latency and barge-in settings are invalid.");
         }
 
-        if (NativeVoiceMicrophoneActivityThreshold is < 0 or > 1
-            || NativeVoiceOutputActivityThreshold is < 0 or > 1)
+        if (OwnedVoiceMicrophoneActivityThreshold is < 0 or > 1)
         {
             throw new InvalidDataException(
-                "Native Voice audio activity thresholds must be between 0 and 1.");
+                "Owned Voice microphone activity threshold must be between 0 and 1.");
         }
 
         if (TelemetryWebSocketPort is < 1024 or > 65535
@@ -227,11 +187,7 @@ public sealed class AppSettings
                 "Telemetry port and staleness settings are invalid.");
         }
 
-        if (string.IsNullOrWhiteSpace(NativeVoicePhysicalMicrophoneContains)
-            || string.IsNullOrWhiteSpace(NativeVoiceCablePlaybackContains)
-            || NativeVoiceOutputProcessNames.Length == 0
-            || NativeVoiceOutputProcessNames.Any(string.IsNullOrWhiteSpace)
-            || string.IsNullOrWhiteSpace(NativeVoicePulsePhrase)
+        if (string.IsNullOrWhiteSpace(OwnedVoicePhysicalMicrophoneContains)
             || string.IsNullOrWhiteSpace(OwnedVoicePlaybackContains)
             || string.IsNullOrWhiteSpace(OwnedVoiceRealtimeVoice)
             || string.IsNullOrWhiteSpace(OwnedVoiceRealtimeVersion)
@@ -243,7 +199,7 @@ public sealed class AppSettings
             || !IsReasoningEffort(OwnedVoiceInvestigationReasoningEffort))
         {
             throw new InvalidDataException(
-                "Native Voice audio device, process, and pulse phrase settings cannot be empty.");
+                "Owned Voice audio device and model settings cannot be empty.");
         }
 
         if (OwnedVoiceRealtimeVersion is not "v3")

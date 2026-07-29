@@ -102,8 +102,7 @@ During installation:
    - accept a detected current `OWML.Launcher.exe` or select it;
    - keep Windows default microphone/playback unless the user wants a specific
      device;
-   - keep VB-CABLE disabled unless the user explicitly needs legacy stock-Voice
-     compatibility.
+   - no virtual-audio cable is required or supported.
 5. Do not import anybody else's profile data. Existing Outer Wilds progress is
    discovered read-only after that profile is loaded in game.
 

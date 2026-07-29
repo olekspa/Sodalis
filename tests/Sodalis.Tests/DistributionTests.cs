@@ -16,6 +16,35 @@ public sealed class DistributionTests
         Assert.DoesNotContain(".CODEX_Projects", settings, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(@":\Games\", settings, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("CORSAIR", settings, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("VB-CABLE", settings, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("CABLE Input", settings, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("nativeVoice", settings, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void LegacyVirtualAudioAndPassiveHotkeyPathsAreNotShipped()
+    {
+        Assert.False(
+            File.Exists(
+                Path.Combine(
+                    _root,
+                    "src",
+                    "Sodalis",
+                    "Audio",
+                    "NativeVoicePulseService.cs")));
+        Assert.False(
+            File.Exists(
+                Path.Combine(
+                    _root,
+                    "src",
+                    "Sodalis",
+                    "Tray",
+                    "GlobalHotkeyWindow.cs")));
+
+        var readme = File.ReadAllText(Path.Combine(_root, "README.md"));
+        Assert.DoesNotContain("VB-CABLE", readme, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Ctrl+Shift+F9", readme, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("investigate", readme, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

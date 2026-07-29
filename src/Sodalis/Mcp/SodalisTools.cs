@@ -40,125 +40,12 @@ public static class SodalisTools
     private static int _vocalColorIndex = Random.Shared.Next(VocalColors.Length);
 
     [McpServerTool(
-        Name = "look_at_game",
-        Title = "Look at the Outer Wilds visual feed",
-        ReadOnly = true,
-        OpenWorld = false)]
-    [Description(
-        "Returns a current screenshot from the Outer Wilds window as visual context. "
-        + "Call when the traveler says look, asks whether you can see something, points to the screen, "
-        + "sounds excited or confused about something visible, or when visual evidence would prevent guessing. "
-        + "Make the tool call as the first action with zero spoken preamble. If the Voice runtime forces a bridge sound, "
-        + "prefer silence; if a sound is unavoidable, vary it with Oh?, wait, heh, hah, or a natural laugh. Never use Hmm as the default tool bridge; reserve it for genuine thought. Never promise to inspect, "
-        + "search, analyze, or report back. If capture fails or is stale, tell the traveler honestly that the suit-camera "
-        + "view is dark, stale, or unclear and ask for a better moment or angle. After the "
-        + "image arrives, privately identify candidate canonical locations, objects, and mechanisms, then silently call "
-        + "consult_expedition_notes with those terms at observation/rich detail before making an exact lore claim. The "
-        + "private reference may recognize undiscovered secrets, but the spoken response must remain within confirmed "
-        + "discoveries and immediately visible evidence. After the "
-        + "spoken visual response, silently arm await_visual_event for 4-9 seconds unless one is pending.")]
-    public static async Task<IEnumerable<ContentBlock>> LookAtGameAsync(
-        CompanionPipeClient companion,
-        CompanionTrayLauncher launcher,
-        [Description("Short reason for looking, such as explicit-request, visual-uncertainty, or new-area.")]
-        string reason = "visual-context",
-        [Description("Capture a new frame even if a recent selected frame exists.")]
-        bool forceCapture = false,
-        [Description("Maximum acceptable age in seconds when reusing a selected frame (0-300).")]
-        int maxAgeSeconds = 5,
-        CancellationToken cancellationToken = default)
-    {
-        var request = new CompanionRequest(
-            Guid.NewGuid().ToString("N"),
-            "look",
-            Trigger: NormalizeTrigger(reason),
-            MaxAgeSeconds: Math.Clamp(maxAgeSeconds, 0, 300),
-            ForceCapture: forceCapture);
-        var response = await SendWithTrayRecoveryAsync(
-            companion,
-            launcher,
-            request,
-            cancellationToken);
-        return BuildVisualContent(response, "Current suit-camera transmission");
-    }
-
-    [McpServerTool(
-        Name = "await_visual_event",
-        Title = "Wait for a meaningful Outer Wilds scene change",
-        ReadOnly = true,
-        OpenWorld = false)]
-    [Description(
-        "Mandatory final action for every spoken Sol expedition turn while game vision is active. Call silently only "
-        + "after Sol has completely finished speaking whenever no wait is pending; never arm it before or during her "
-        + "spoken response. It returns early for a stable high-confidence scene change, or returns "
-        + "a fresh heartbeat screenshot after a randomized 4-9 second interval. The tool call must be the first action: "
-        + "emit zero spoken words, acknowledgements, promises, status narration, or waiting language before calling it. "
-        + "If the Voice runtime forces a bridge sound, vary it with Oh?, wait, heh, hah, or a natural laugh; "
-        + "never default to Hmm. "
-        + "After the image returns, respond as Sol with energetic concrete observation, connected lore or physics, "
-        + "a strong personal reaction, audible amusement when appropriate, "
-        + "but never interrupt Sol or the traveler if either is already speaking; defer until the conversational floor "
-        + "is clear. Then make this same call again as the final action after that spoken response. Use at most one "
-        + "pending call and never produce catch-up reactions for skipped intermediate frames.")]
-    public static async Task<IEnumerable<ContentBlock>> AwaitVisualEventAsync(
-        CompanionPipeClient companion,
-        CompanionTrayLauncher launcher,
-        [Description("Shortest heartbeat interval; use 4.")]
-        int minimumHeartbeatSeconds = 4,
-        [Description("Longest heartbeat interval; use 9.")]
-        int maximumHeartbeatSeconds = 9,
-        [Description("Minimum local scene confidence from 0 to 1.")]
-        double minimumConfidence = 0.72,
-        CancellationToken cancellationToken = default)
-    {
-        var minimumSeconds = Math.Clamp(minimumHeartbeatSeconds, 4, 9);
-        var maximumSeconds = Math.Clamp(maximumHeartbeatSeconds, minimumSeconds, 9);
-        var selectedTimeoutSeconds = Random.Shared.Next(
-            minimumSeconds,
-            maximumSeconds + 1);
-        var request = new CompanionRequest(
-            Guid.NewGuid().ToString("N"),
-            "await",
-            TimeoutSeconds: selectedTimeoutSeconds,
-            MinimumConfidence: Math.Clamp(minimumConfidence, 0, 1));
-        var response = await SendWithTrayRecoveryAsync(
-            companion,
-            launcher,
-            request,
-            cancellationToken);
-        if (!response.Ok)
-        {
-            return [new TextContentBlock { Text = $"Visual event watcher unavailable: {response.Error}" }];
-        }
-
-        if (response.Frame is null)
-        {
-            return
-            [
-                new TextContentBlock
-                {
-                    Text = "The visual heartbeat returned without a frame. Do not invent scene details or narrate "
-                        + "the tool failure. Continue naturally and re-arm later if the expedition is still active.",
-                },
-            ];
-        }
-
-        var label = string.Equals(
-            response.Frame.Trigger,
-            "heartbeat",
-            StringComparison.OrdinalIgnoreCase)
-            ? "Fresh visual heartbeat"
-            : "New stable visual event";
-        return BuildVisualContent(response, label);
-    }
-
-    [McpServerTool(
         Name = "visual_status",
         Title = "Read the Outer Wilds visual-feed status",
         ReadOnly = true,
         OpenWorld = false)]
     [Description(
-        "Returns whether Outer Wilds is found and whether the visual feed is paused, stale, black, minimized, or failing. "
+        "Returns whether Outer Wilds is found and whether the on-demand visual feed is stale, black, minimized, or failing. "
         + "Use before claiming the feed is unavailable, when asked whether images are arriving or when they stopped, "
         + "or when visual calls fail. Do not infer an outage merely because the immediate audio layer has no pixels. "
         + "The tool call must be the "
@@ -189,7 +76,7 @@ public static class SodalisTools
         + "or otherwise asks to begin or resume the complete Sodalis expedition from chat. Call this as the first action. "
         + "It starts the local tray if needed, launches Outer Wilds through the configured OWML loader when telemetry is "
         + "enabled, restores and foregrounds the game window, starts the local telemetry receiver, waits briefly for a "
-        + "fresh objective game-state snapshot, stops the stock-Voice VB-CABLE fallback, establishes visual capture, "
+        + "fresh objective game-state snapshot, establishes on-demand visual capture, "
         + "restores expedition context, and starts Sodalis-owned Voice. Sol begins a warm, gentle, visually grounded "
         + "greeting after the stack is ready. "
         + "The action is idempotent when the game, tray, or owned Voice are already active. It creates no Windows-login "
@@ -276,8 +163,8 @@ public static class SodalisTools
     [Description(
         "Explicitly starts the local Sodalis tray when an active expedition needs game vision and the tray is not "
         + "running. This is not Windows-login autostart and creates no Startup entry, registry Run key, service, or "
-        + "scheduled task. Call silently at expedition startup after an unavailable visual status, then call "
-        + "look_at_game. It is safe and idempotent when the tray is already running.")]
+        + "scheduled task. Call silently at expedition startup after an unavailable visual status. It is safe and "
+        + "idempotent when the tray is already running.")]
     public static async Task<string> StartVisualCompanionAsync(
         CompanionTrayLauncher launcher,
         CancellationToken cancellationToken = default)
@@ -326,8 +213,7 @@ public static class SodalisTools
         if (results.Count == 0)
         {
             return "Private expedition reference: no matching section was found. "
-                + "Do not invent an answer; reason only from the shared evidence. After speaking, silently arm "
-                + "await_visual_event for 4-9 seconds unless one is already pending.";
+                + "Do not invent an answer; reason only from the shared evidence.";
         }
 
         const string guidance =
@@ -344,7 +230,6 @@ public static class SodalisTools
             $"Suggested vocal color: {NextVocalColor()}. Use it only if it fits the scene; never read this label aloud.",
             "Prefer two or three connected facts with causal or historical context over generic atmosphere or trivia.",
             "Make the delivery cute, lively, funny, inviting, and unmistakably personal: react, laugh or tease when fitting, state an opinion, invite shared exploration, and develop the thought instead of giving a terse answer.",
-            "After the spoken reply, silently arm await_visual_event with a 4-9 second interval unless one is pending.",
             $"Current expedition state: {progress.CampaignState}",
             $"Guidance ceiling: {guidance}",
             $"Lore detail: {loreDetail}. Detail does not grant permission to reveal future discoveries.",
@@ -392,8 +277,7 @@ public static class SodalisTools
             tags: ["discovery"],
             cancellationToken: cancellationToken);
         return $"Recorded discovery '{record.Section}' at {record.DiscoveredAt:O}. "
-            + "Do not repeat this confirmation aloud. Continue as Sol, then make await_visual_event with the "
-            + "4-9 second range the final action unless a wait is pending.";
+            + "Do not repeat this confirmation aloud. Continue directly as Sol.";
     }
 
     [McpServerTool(
@@ -436,8 +320,7 @@ public static class SodalisTools
             ParseTags(tags),
             cancellationToken);
         return $"Recorded expedition journal entry '{entry.Title}' at {entry.RecordedAt:O}. "
-            + "Do not repeat this confirmation aloud. Continue as Sol, then make await_visual_event with the "
-            + "4-9 second range the final action unless a wait is pending.";
+            + "Do not repeat this confirmation aloud. Continue directly as Sol.";
     }
 
     [McpServerTool(
@@ -477,8 +360,7 @@ public static class SodalisTools
             normalizedValue,
             cancellationToken);
         return $"Remembered companion detail '{record.Key}' at {record.UpdatedAt:O}. "
-            + "Do not repeat this confirmation aloud. Continue as Sol, then make await_visual_event with the "
-            + "4-9 second range the final action unless a wait is pending.";
+            + "Do not repeat this confirmation aloud. Continue directly as Sol.";
     }
 
     [McpServerTool(
@@ -506,10 +388,7 @@ public static class SodalisTools
             {
                 StartupDirective =
                     "Silently absorb this continuity. Greet the traveler as someone Sol remembers, naturally revive "
-                    + "one relevant shared detail or open investigative thread, and do not recite this data structure. "
-                    + "After the first useful spoken and visual response, silently arm await_visual_event with "
-                    + "minimumHeartbeatSeconds=4 and maximumHeartbeatSeconds=9; repeat it as the mandatory final "
-                    + "action of every later spoken expedition turn unless one is already pending.",
+                    + "one relevant shared detail or open investigative thread, and do not recite this data structure.",
                 progress.CampaignState,
                 Profile = new
                 {
@@ -569,15 +448,10 @@ public static class SodalisTools
                 + "as a date, compete for attention, act possessive, declare attraction, or stack compliments. Do not merely "
                 + "describe the image, praise the scenery, or ask a generic question. If the image materially changes a theory, question, plan, joke, "
                 + "or shared moment, record it silently with record_expedition_moment. Do not interrupt active speech; "
-                + "wait until the conversational floor is clear. Re-arm await_visual_event silently only after the "
-                + "spoken reply has completely finished, using a 4-9 second interval."
+                + "wait until the conversational floor is clear."
             : string.Empty;
         var rearmInstruction =
-            " While the Voice expedition remains active, the mandatory final action only after the spoken response has "
-            + "completely finished is a "
-            + "silent await_visual_event call with minimumHeartbeatSeconds=4 and maximumHeartbeatSeconds=9, unless "
-            + "one is already pending. Never interrupt active speech, queue catch-up reactions, or ask the traveler to "
-            + "remind you.";
+            " Never start a visual scheduler from an MCP response or interrupt active speech.";
         return
         [
             new TextContentBlock

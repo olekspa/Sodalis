@@ -17,17 +17,12 @@ exact word `investigate`.
 
 ```mermaid
 flowchart LR
-    OW["Visible Outer Wilds window"] --> CAP["Border-free Desktop BitBlt<br/>4K source retained"]
-    CAP --> ANALYZE["Local 32 x 18 scene analyzer<br/>one sample per 5 seconds"]
-    ANALYZE --> RING["Private JPEG ring buffer"]
+    OW["Visible Outer Wilds window"] --> CAP["On-demand Desktop BitBlt<br/>investigate or tray diagnostic"]
+    CAP --> RING["Private JPEG ring buffer"]
     RING --> TRAY["Tray coordinator"]
     TRAY <-->|"current-user named pipe"| MCP["stdio MCP process"]
     LORE["Lore corpus + expedition memory"] --> MCP
     PLUGIN["Personal Sodalis plugin<br/>Sol skill + MCP registration"] --> MCP
-    PLUGIN --> NATIVE["Stock Codex Voice task"]
-    MCP --> NATIVE
-    TRAY --> PULSE["VB-CABLE private wake cue"]
-    PULSE --> NATIVE
     TRAY --> OWNED["Sodalis-owned Codex thread<br/>app-server + WebRTC"]
     MCP -->|"start_expedition"| LAUNCH["Game restore/launch + foreground<br/>owned Voice coordinator"]
     LAUNCH --> TRAY
@@ -40,7 +35,7 @@ flowchart LR
     EVAL --> METRICS["Privacy-safe session acceptance metrics"]
 ```
 
-`Sodalis.exe tray` is a single-instance WinForms tray application. In the current telemetry-first configuration it does not start the passive screenshot watcher, visual hotkey, or native screenshot pulse. It owns the telemetry receiver and Voice runtime; the capture coordinator remains available on demand for one `investigate` frame and for explicit diagnostics. A current-user named pipe exposes lifecycle and diagnostic operations.
+`Sodalis.exe tray` is a single-instance WinForms tray application. It owns the telemetry receiver and Voice runtime; the capture coordinator runs only on demand for one `investigate` frame or a tray diagnostic capture. A current-user named pipe exposes lifecycle and status operations.
 
 `Sodalis.exe mcp` is a lifecycle-bound stdio server launched by Codex. It never emits diagnostics to stdout. The official MCP C# SDK maps mixed text and image results into Codex's dynamic tool path.
 
@@ -50,9 +45,9 @@ per-user installed `Sodalis.exe mcp` path without machine-specific configuration
 Active expeditions may launch the tray on demand. No path creates a Startup
 entry, Run key, service, or scheduled task.
 
-`start_expedition` is the normal text-task entry point for complete startup, with “start the expedition” as the canonical invocation phrase. It ensures the tray pipe exists, launches through the configured OWML loader, restores and foregrounds the window, starts and validates telemetry, disables the VB-CABLE compatibility bridge, starts Sodalis-owned Voice, and restores persistent context before Sol’s telemetry-grounded greeting begins. Concurrent requests converge through lifecycle gates, so repeated launch requests are idempotent. The only intended manual step is clicking Resume Expedition in the game menu.
+`start_expedition` is the normal text-task entry point for complete startup, with “start the expedition” as the canonical invocation phrase. It ensures the tray pipe exists, launches through the configured OWML loader, restores and foregrounds the window, starts and validates telemetry, starts Sodalis-owned Voice, and restores persistent context before Sol’s telemetry-grounded greeting begins. Concurrent requests converge through lifecycle gates, so repeated launch requests are idempotent. The only intended manual step is clicking Resume Expedition in the game menu.
 
-`stop_expedition` is the paired complete-shutdown entry point. The exact “stop expedition” phrase authorizes it to stop owned Voice and native expedition audio, request a normal Outer Wilds window close, force-close the game only after a bounded timeout, and ask the WinForms message loop to dispose capture, pipe, audio, and tray resources after the MCP response is delivered. The plugin’s lightweight MCP process is intentionally not part of expedition runtime shutdown, allowing a later start command from the same task.
+`stop_expedition` is the paired complete-shutdown entry point. The exact “stop expedition” phrase authorizes it to stop owned Voice and expedition audio, request a normal Outer Wilds window close, force-close the game only after a bounded timeout, and ask the WinForms message loop to dispose capture, pipe, audio, and tray resources after the MCP response is delivered. The plugin’s lightweight MCP process is intentionally not part of expedition runtime shutdown, allowing a later start command from the same task.
 
 ## Proactive owned Voice
 
@@ -88,17 +83,7 @@ Routine model-facing telemetry deliberately omits ship distance, destination/loc
 
 This loop improves adherence but does not make probabilistic speech generation mathematically deterministic. The tray exposes refresh counts, response size, the latest issue, and aggregate session metrics so live sessions can be measured instead of judged from memory.
 
-## Stock Voice compatibility
-
-`NativeVoicePulseService` is a legacy compatibility path. It is disabled whenever telemetry-first mode is enabled, along with passive screenshot sampling and the visual hotkey. Installations that explicitly disable telemetry may still use its VB-CABLE screenshot wake behavior.
-
-The cue creates a normal native Voice input turn. The Sodalis skill recognizes it, calls `look_at_game` silently, and resumes in character. Physical-microphone peaks and Codex/ChatGPT render-session peaks reset the timer, preventing the cue from interrupting either speaker. Each cue also includes a newly rotated character texture, giving the native session a recurring personality refresh even though Sodalis cannot append a developer-role item to the desktop-owned conversation.
-
-Typed messages in stock Voice are internally forwarded to `thread/realtime/appendText`, but the desktop owns that app-server over private stdio. No supported cross-process API exposes the active session to the tray, and separate app-server instances do not provide live co-presence. Sodalis therefore does not inject keystrokes, automate the composer, manipulate local databases, or attach to private desktop pipes.
-
-## MCP visual events and memory
-
-`await_visual_event` is a long-running cancellable tool call. Only one wait may be active; queued stale events are discarded and the bounded channel drops intermediate frames. A stable high-confidence change completes early, otherwise it supplies a fresh frame after 4–9 seconds. This remains useful within ordinary Codex turns but cannot independently force stock Voice to begin a new spoken turn.
+## Expedition memory
 
 `expedition-progress.json` is the compact idempotent snapshot of confirmed discoveries and relationship preferences. `expedition-journal.jsonl` is an append-only ledger for theories, questions, experiments, routes, next steps, jokes, emotional moments, and recaps. `expedition_progress` combines these into one bounded startup briefing.
 
@@ -108,4 +93,4 @@ The default desktop BitBlt backend is dormant during ordinary telemetry-first pl
 
 `Windows.Graphics.Capture` remains opt-in. Because Sodalis is unpackaged, Windows may display a colored capture border and the backend is not the default.
 
-Frames and microphone data remain local until explicitly sent as Codex context. Microphone PCM is never persisted. The two Voice bridges are mutually exclusive and manually started.
+Frames and microphone data remain local until explicitly sent as Codex context. Microphone PCM is never persisted.

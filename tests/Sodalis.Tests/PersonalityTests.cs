@@ -131,18 +131,14 @@ public sealed class PersonalityTests
     }
 
     [Fact]
-    public void OwnedVoiceDeveloperInstructionsDisableNestedVisualScheduler()
+    public void OwnedVoiceDeveloperInstructionsKeepCaptureInsideOwnedRuntime()
     {
         var director = new SolCharacterDirector();
 
         Assert.Contains(
-            "look_at_game",
+            "owning runtime will capture",
             director.CodexDeveloperInstructions,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "await_visual_event",
-            director.CodexDeveloperInstructions,
-            StringComparison.Ordinal);
+            StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

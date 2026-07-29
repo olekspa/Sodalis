@@ -1,7 +1,6 @@
 using System.Runtime.Versioning;
 using NAudio.Wave;
 using Sodalis.Analysis;
-using Sodalis.Audio;
 using Sodalis.Capture;
 using Sodalis.Codex;
 using Sodalis.Configuration;
@@ -43,9 +42,6 @@ internal static class Program
             case "audio-devices":
                 PrintAudioDevices();
                 return 0;
-            case "native-pulse-smoke":
-                await RunNativePulseSmokeAsync(paths);
-                return 0;
             case "telemetry-smoke":
                 await RunTelemetrySmokeAsync(paths);
                 return 0;
@@ -69,7 +65,7 @@ internal static class Program
                 MessageBox.Show(
                     "Usage: Sodalis.exe [tray [--background] | mcp | appserver-smoke "
                     + "| appserver-visual-smoke | appserver-investigation-smoke "
-                    + "| audio-devices | native-pulse-smoke "
+                    + "| audio-devices "
                     + "| telemetry-smoke "
                     + "| setup | setup-validate "
                     + "| version]",
@@ -119,44 +115,6 @@ internal static class Program
             $"Telemetry connected={status.Connected}; transport={status.Transport}; "
             + $"sequence={status.SnapshotSequence}; mod={status.ModVersion ?? "unknown"}.");
         Console.WriteLine(telemetry.BuildContext());
-    }
-
-    private static async Task RunNativePulseSmokeAsync(AppPaths paths)
-    {
-        var settings = AppSettings.Load(paths.SettingsFile);
-        var log = new AppLog(paths, "native-pulse-smoke");
-        var coordinator = new CaptureCoordinator(
-            settings,
-            new GameWindowLocator(settings),
-            null,
-            new GdiWindowCapture(),
-            new SceneAnalyzer(),
-            new FrameStore(paths, settings),
-            log);
-        await using var pulse = new NativeVoicePulseService(
-            settings,
-            coordinator,
-            log);
-        var support = pulse.GetStatus();
-        if (!support.Supported)
-        {
-            throw new InvalidOperationException(
-                support.LastError ?? "The Native Voice pulse is unsupported.");
-        }
-
-        pulse.Start();
-        try
-        {
-            pulse.TriggerCueNow();
-            await Task.Delay(TimeSpan.FromSeconds(3));
-            log.Info(
-                $"Native Voice pulse smoke test passed: '{support.Microphone}' -> "
-                + $"'{support.CablePlayback}'.");
-        }
-        finally
-        {
-            await pulse.StopAsync();
-        }
     }
 
     private static async Task RunAppServerSmokeAsync(AppPaths paths)
@@ -486,7 +444,6 @@ internal static class Program
             settings,
             windowLocator,
             log);
-        var nativeVoicePulse = new NativeVoicePulseService(settings, coordinator, log);
         var progressStore = new ExpeditionProgressStore(paths);
         var visualLoreContext = new PrivateVisualLoreContext(paths);
         var telemetry = new OuterWildsTelemetryClient(settings, paths, log);
@@ -525,7 +482,6 @@ internal static class Program
         var expeditionRuntime = new ExpeditionRuntimeCoordinator(
             settings,
             gameWindowController,
-            nativeVoicePulse,
             ownedVoice,
             telemetry,
             log);
@@ -539,17 +495,14 @@ internal static class Program
         {
             Application.Run(
                 new SodalisApplicationContext(
-                paths,
-                coordinator,
-                pipeServer,
-                nativeVoicePulse,
-                ownedVoice,
-                expeditionRuntime,
-                telemetry,
-                log,
-                background,
-                    settings.NativeVoicePulseEnabled,
-                    settings.TelemetryEnabled));
+                    paths,
+                    coordinator,
+                    pipeServer,
+                    ownedVoice,
+                    expeditionRuntime,
+                    telemetry,
+                    log,
+                    background));
         }
         finally
         {

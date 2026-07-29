@@ -22,7 +22,7 @@ public sealed class CompanionPipeClient
             return new CompanionResponse(
                 request.Id,
                 false,
-                "The Sodalis tray is not running. Call start_visual_companion or request a fresh game view to launch it for this expedition.");
+                "The Sodalis tray is not running. Call start_visual_companion or start_expedition.");
         }
 
         await using var ownedPipe = pipe;
@@ -47,7 +47,6 @@ public sealed class CompanionPipeClient
 
         var extraSeconds = request.Method.ToLowerInvariant() switch
         {
-            "await" => Math.Clamp(request.TimeoutSeconds ?? 45, 5, 120) + 10,
             "start-expedition" => Math.Clamp(
                 request.TimeoutSeconds ?? 120,
                 30,
