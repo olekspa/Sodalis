@@ -4,6 +4,23 @@
 > packages are unsigned and may trigger Windows SmartScreen. Verify the
 > published SHA-256 checksum before running an installer.
 
+## Install through the ChatGPT Windows app
+
+Give the repository URL to a local Codex task in the ChatGPT Windows app and
+ask it to follow [INSTALL_WITH_CHATGPT.md](INSTALL_WITH_CHATGPT.md). That
+agent-focused runbook covers release selection, checksum verification, the
+interactive setup wizard, explicit plugin consent, restart/new-task behavior,
+tool verification, natural-language controls, and repair steps.
+An ordinary web/mobile chat without local computer access cannot perform the
+installation.
+
+Minimal prompt:
+
+> Install Sodalis from https://github.com/olekspa/Sodalis. Read
+> INSTALL_WITH_CHATGPT.md completely and follow it. Verify the release checksum,
+> ask before running the installer or changing plugins, and do not request an
+> API key.
+
 Sodalis is a Windows companion for playing **Outer Wilds** with Sol in Codex Voice. Its OWML telemetry mod supplies precise objective game state for realtime conversation and proactive reactions. A fresh screenshot is used only when the traveler says the exact word **“investigate”**, providing visual appearance and uninstrumented details for that one deep turn.
 
 - a fully proactive Sodalis-owned Codex Voice session; and
@@ -136,7 +153,7 @@ The ordinary ring buffer defaults to eight JPEGs, a 2048-pixel maximum long edge
 
 The default `desktop` backend does not create Windows' yellow capture indicator, but the game must remain visible and unobscured. The optional `windows-graphics-capture` backend may display a colored Windows outline because this is an unpackaged executable.
 
-Microphone PCM exists only in memory while one of the two explicitly selected Voice modes is active. Sodalis never stores microphone audio or complete Voice transcripts. Personality telemetry and session summaries retain aggregate counts and may expose a short normalized opening key when diagnosing repetition; they do not retain the response body or traveler utterances. Sodalis does not control Outer Wilds, automate the Codex interface, inspect or edit Codex conversation databases, or register Windows-login autostart. After an explicit tray launch—manual or plugin-initiated—the installed VB-CABLE pulse relay starts automatically; starting Sodalis-owned Voice stops that relay so the two bridges cannot compete.
+Microphone PCM exists only in memory while one of the two explicitly selected Voice modes is active. Sodalis never stores microphone audio or complete Voice transcripts. Personality telemetry and session summaries retain aggregate counts and may expose a short normalized opening key when diagnosing repetition; they do not retain the response body or traveler utterances. Sodalis does not control Outer Wilds, automate the Codex interface, inspect or edit Codex conversation databases, or register Windows-login autostart. VB-CABLE compatibility is disabled by default and must be explicitly enabled; starting Sodalis-owned Voice stops that relay so the two bridges cannot compete.
 
 ## Install a release
 

@@ -46,6 +46,22 @@ public sealed class DistributionTests
         Assert.DoesNotContain(_root, launcher);
     }
 
+    [Fact]
+    public void ChatGptInstallationRunbookDefinesSafeAgentCompletion()
+    {
+        var guide = File.ReadAllText(
+            Path.Combine(_root, "INSTALL_WITH_CHATGPT.md"));
+
+        Assert.Contains("SHA256SUMS.txt", guide);
+        Assert.Contains("codex plugin marketplace add olekspa/Sodalis", guide);
+        Assert.Contains("Adding a marketplace is not proof", guide);
+        Assert.Contains("start_expedition", guide);
+        Assert.Contains("stop_expedition", guide);
+        Assert.Contains("Do not request", guide, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("OpenAI API key", guide);
+        Assert.Contains("Never report installation", guide);
+    }
+
     private static string InstallerDeleteSection(string installer)
     {
         var start = installer.IndexOf(
