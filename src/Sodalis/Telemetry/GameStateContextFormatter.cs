@@ -70,6 +70,7 @@ public static class GameStateContextFormatter
                 : snapshot.Tools.ActiveTool + " (raised)");
         AppendValue(builder, "Held item", snapshot.Tools?.HeldItem);
         AppendLookTarget(builder, snapshot.Interaction);
+        AppendIdentityEvidence(builder, snapshot.Location, snapshot.Interaction);
         AppendShip(builder, snapshot.Ship);
         AppendAutopilotDestination(builder, snapshot.Ship);
         AppendValue(
@@ -232,6 +233,123 @@ public static class GameStateContextFormatter
             "Looking at",
             $"{interaction.LookTargetName} ({interaction.LookTargetType ?? "unknown"}){distance}");
     }
+
+    private static void AppendIdentityEvidence(
+        StringBuilder builder,
+        TelemetryLocationState? location,
+        TelemetryInteractionState? interaction)
+    {
+        var conversationPartner = interaction?.ConversationPartner?.Trim();
+        if (interaction?.DialogueActive is true
+            && !string.IsNullOrWhiteSpace(conversationPartner))
+        {
+            AppendValue(
+                builder,
+                "Identity evidence",
+                $"DIRECT: active conversation partner is {conversationPartner}. "
+                + "This canonical name may be stated confidently.");
+            return;
+        }
+
+        var targetIsNpc = string.Equals(
+            interaction?.LookTargetType,
+            "NPC",
+            StringComparison.OrdinalIgnoreCase);
+        var targetName = interaction?.LookTargetName?.Trim();
+        var confidence = interaction?.LookTargetIdentityConfidence?.Trim();
+        if (targetIsNpc
+            && !string.IsNullOrWhiteSpace(targetName)
+            && string.Equals(
+                confidence,
+                "direct",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            AppendValue(
+                builder,
+                "Identity evidence",
+                $"DIRECT: center target is canonical NPC {targetName}"
+                + FormatIdentityBasis(interaction)
+                + ". State the name confidently.");
+            return;
+        }
+
+        if (targetIsNpc && !string.IsNullOrWhiteSpace(targetName))
+        {
+            AppendValue(
+                builder,
+                "Identity evidence",
+                $"PROBABLE: center target is an NPC whose readable name is "
+                + $"{targetName}{FormatIdentityBasis(interaction)}. Say "
+                + "\"likely\" or \"should be\" and give the supporting clue; "
+                + "do not present it as visually proven.");
+            return;
+        }
+
+        if (targetIsNpc)
+        {
+            AppendValue(
+                builder,
+                "Identity evidence",
+                "AMBIGUOUS: an NPC is targeted but no canonical identity was "
+                + "resolved. Use exact location and full game knowledge only "
+                + "to offer a short candidate list with one distinguishing clue.");
+            return;
+        }
+
+        var nearbyNpcName = interaction?.NearbyNpcName?.Trim();
+        if (!string.IsNullOrWhiteSpace(nearbyNpcName)
+            && interaction?.NearbyNpcCount == 1)
+        {
+            AppendValue(
+                builder,
+                "Identity evidence",
+                $"NEARBY: {nearbyNpcName} is the only NPC within 6m and is "
+                + $"currently {interaction.NearbyNpcDistance:F1}m away. If the traveler asks "
+                + "who is beside them, state the name naturally and confidently. "
+                + "Do not mention proximity tracking or identity machinery.");
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(nearbyNpcName)
+            && interaction?.NearbyNpcCount is > 1)
+        {
+            AppendValue(
+                builder,
+                "Identity evidence",
+                $"NEARBY-AMBIGUOUS: {interaction.NearbyNpcCount} NPCs are within "
+                + $"6m; the nearest is {nearbyNpcName} at "
+                + $"{interaction.NearbyNpcDistance:F1}m. Offer that name only as "
+                + "a tentative candidate and ask for one natural distinguishing "
+                + "clue. Never mention tracking or identity machinery.");
+            return;
+        }
+
+        var preciseLocation = !string.IsNullOrWhiteSpace(location?.Subsector)
+            || (!string.IsNullOrWhiteSpace(location?.Area)
+                && location.AreaBasis?.Contains(
+                    "approximate",
+                    StringComparison.OrdinalIgnoreCase) is not true);
+        AppendValue(
+            builder,
+            "Identity evidence",
+            preciseLocation
+                ? "LOCATION-ONLY: no NPC is directly targeted. If the traveler "
+                    + "asks who someone is, exact location and full game knowledge "
+                    + "may support one explicitly tentative candidate, but require "
+                    + "an interaction clue before certainty. Speak entirely in-world: "
+                    + "never mention IDs, target data, tracking, or detection."
+                : "INSUFFICIENT: no canonical NPC target and location is broad or "
+                    + "approximate. Do not guess a name. Say naturally that you cannot "
+                    + "quite tell who the traveler means, then ask them to face the "
+                    + "person or step close enough for the talk prompt. Never mention "
+                    + "IDs, target data, tracking, detection, or missing telemetry.");
+    }
+
+    private static string FormatIdentityBasis(
+        TelemetryInteractionState? interaction) =>
+        string.IsNullOrWhiteSpace(interaction?.LookTargetIdentityBasis)
+            ? ""
+            : $" ({interaction.LookTargetIdentityBasis.Trim()})";
 
     private static void AppendShip(
         StringBuilder builder,

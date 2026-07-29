@@ -86,7 +86,7 @@ public sealed class PersonalityTests
         {
             ("look at this", true, false, 30, false),
             ("look at this", false, true, 30, false),
-            ("look at this", false, false, 1, false),
+            ("look at this", false, false, 0, false),
             ("quiet, look at this memorial", false, false, 30, false),
             ("look at this", false, false, 30, true),
             ("investigate this", false, false, 30, true),
@@ -137,7 +137,7 @@ public sealed class PersonalityTests
                     6);
                 Assert.InRange(
                     beat.DelayBefore,
-                    TimeSpan.FromMilliseconds(200),
+                    TimeSpan.FromMilliseconds(100),
                     TimeSpan.FromSeconds(2));
                 Assert.False(string.IsNullOrWhiteSpace(beat.OpeningKey));
                 Assert.DoesNotContain(
@@ -196,20 +196,32 @@ public sealed class PersonalityTests
         Assert.Contains("# Personality and tone", prompt);
         Assert.Contains("# Preambles and tools", prompt);
         Assert.Contains("# Long-session character lock", prompt);
-        Assert.Contains("two to five", prompt);
-        Assert.Contains("six to ten", prompt);
-        Assert.Contains("flirt only occasionally", prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("one to three", prompt);
+        Assert.Contains("15 to 45", prompt);
+        Assert.Contains("10 to 15", prompt);
+        Assert.Contains("four to seven", prompt);
+        Assert.Contains("Do not flirt unless", prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Avoid stock bonding phrases", prompt);
         Assert.Contains("“Hmm” is welcome for genuine thought", prompt);
         Assert.Contains("most turns do not need a conspicuous vocal flourish", prompt);
         Assert.Contains("interested in the traveler", director.CodexDeveloperInstructions);
         Assert.Contains("Fresh telemetry is authoritative", prompt);
         Assert.Contains("live conversational voice", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("directly and immediately", prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("laugh when it is genuinely funny", prompt);
+        Assert.Contains("stable look-target name", prompt);
         Assert.Contains("remain completely silent", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("No other word or phrase activates image capture", prompt);
         Assert.Contains("Only when the traveler uses the exact word", prompt);
-        Assert.Contains("Lore, humor, affection, vocalizations, and expletives are tools, not quotas", director.CodexDeveloperInstructions);
+        Assert.Contains("Lore, humor, vocalizations, and expletives are tools, not quotas", director.CodexDeveloperInstructions);
         Assert.Contains("Never say checking", prompt);
+        Assert.Contains("Never say ID", director.CodexDeveloperInstructions);
+        Assert.Contains("NEARBY means exactly one canonical NPC", director.CodexDeveloperInstructions);
+        Assert.Contains(
+            "never initiate a complaint about an unclear identity",
+            director.BuildTelemetryTurnPrompt(
+                false,
+                director.NextDirection()));
     }
 
     [Fact]
@@ -257,7 +269,8 @@ public sealed class PersonalityTests
         Assert.StartsWith("Sol, private suit-camera wake.", first);
         Assert.Contains("observant, focused", first);
         Assert.Contains("Never use hmm as an automatic bridge", first);
-        Assert.Contains("flirt only if clearly invited", first);
+        Assert.Contains("do not flirt unless", first, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("cheerful scene-specific humor", first);
         Assert.Contains("Never say checking", first);
         Assert.NotEqual(first, second);
     }
@@ -271,7 +284,7 @@ public sealed class PersonalityTests
             "Answer ordinary greetings, banter, lore discussion, route planning",
             director.SessionPrompt);
         Assert.Contains(
-            "“look at this,” “what is that,” “can you see this,” or “where am I” directly",
+            "“look at this,” “check this out,” “what is this,”",
             director.SessionPrompt);
         Assert.DoesNotContain(
             "For every completed traveler utterance, remain completely silent",
@@ -351,18 +364,20 @@ public sealed class PersonalityTests
             director.NextDirection());
 
         Assert.Contains("one opening greeting", prompt);
-        Assert.Contains("fireside expedition tale", prompt);
-        Assert.Contains("80 to 125", prompt);
-        Assert.Contains("childlike wonder", prompt);
-        Assert.Contains("two or three varied audible reactions", prompt);
-        Assert.Contains("excellent fireside storyteller", prompt);
+        Assert.Contains("fireside-style hello", prompt);
+        Assert.Contains("40 to 65", prompt);
+        Assert.Contains("three or four natural spoken sentences", prompt);
+        Assert.Contains("single newest confirmed journal entry", prompt);
+        Assert.Contains("one compact lore-rich thought", prompt);
+        Assert.Contains("encourage us to explore further", prompt);
+        Assert.Contains("Do not mention any older discovery", prompt);
+        Assert.Contains("At most one small audible reaction", prompt);
         Assert.Contains("story shape", prompt);
         Assert.Contains("ingredients, not a checklist", prompt);
-        Assert.Contains("confirmed discoveries", prompt);
-        Assert.Contains("Treat unresolved theories as our theories", prompt);
-        Assert.Contains("startup priority anchors", prompt);
+        Assert.Contains("newest confirmed journal entry", prompt);
+        Assert.Contains("startup priority anchor", prompt);
         Assert.Contains("Never say or imply that a progress log", prompt);
-        Assert.Contains("do not introduce a location-specific quest", prompt);
+        Assert.Contains("or introduce a location-specific quest", prompt);
         Assert.Contains("Never reveal an undiscovered DLC secret", prompt);
         Assert.Contains("No screenshot is attached", prompt);
         Assert.Contains("Resume", prompt, StringComparison.OrdinalIgnoreCase);
@@ -385,7 +400,7 @@ public sealed class PersonalityTests
         Assert.Contains("18 to 40", prompt);
         Assert.Contains("Do not recap our history", prompt);
         Assert.Contains("one natural spark", prompt);
-        Assert.DoesNotContain("fireside expedition tale", prompt);
+        Assert.DoesNotContain("fireside-style hello", prompt);
     }
 
     [Fact]
@@ -429,6 +444,12 @@ public sealed class PersonalityTests
         Assert.Contains("quiet stretch", prompt);
         Assert.Contains("Excitement, delighted curiosity", prompt);
         Assert.Contains("scene-specific joke", prompt);
+        Assert.Contains(
+            "look-target change, registry-backed object name, NPC identity",
+            prompt);
+        Assert.Contains(
+            "Return [SILENT] rather than naming each object",
+            prompt);
         Assert.DoesNotContain("newly attached game frame", prompt);
         Assert.DoesNotContain("suit-camera view changed", prompt);
     }
@@ -622,7 +643,7 @@ public sealed class PersonalityTests
         Assert.True(evaluation.IsOverlong);
         Assert.True(evaluation.IntenseFlirtCount > 1);
         Assert.NotNull(evaluation.Correction);
-        Assert.Contains("two to five", evaluation.Correction);
+        Assert.Contains("one to three", evaluation.Correction);
         Assert.Contains("Flirting", evaluation.Correction);
     }
 

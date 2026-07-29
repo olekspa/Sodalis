@@ -104,6 +104,11 @@ internal sealed class InteractionSnapshot
     public string LookTargetName { get; set; }
     public double? LookTargetDistance { get; set; }
     public string InteractionPrompt { get; set; }
+    public string LookTargetIdentityConfidence { get; set; }
+    public string LookTargetIdentityBasis { get; set; }
+    public string NearbyNpcName { get; set; }
+    public double? NearbyNpcDistance { get; set; }
+    public int? NearbyNpcCount { get; set; }
 }
 
 internal sealed class GameStateSnapshot

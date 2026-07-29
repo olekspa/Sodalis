@@ -169,10 +169,10 @@ public sealed class PrivateVisualLoreContextTests
         Assert.Contains("Freely name", grounding);
         Assert.Contains("Do not make Sol rediscover known information", grounding);
         Assert.Contains("diagnostic logs", grounding);
-        Assert.Contains("Startup recap mode", recapGrounding);
-        Assert.Contains("complete allowed recap source", recapGrounding);
+        Assert.Contains("Startup greeting mode", recapGrounding);
+        Assert.Contains("single newest confirmed journal anchor", recapGrounding);
         Assert.DoesNotContain("FORBIDDEN ARCHIVE", recapGrounding);
-        Assert.Contains("Startup priority anchors", recapGrounding);
+        Assert.Contains("Startup priority anchor", recapGrounding);
         Assert.Contains("Newest confirmed journal moments", recapGrounding);
         Assert.True(
             recapGrounding.IndexOf(
@@ -258,6 +258,46 @@ public sealed class PrivateVisualLoreContextTests
 
         Assert.Contains("DREAM ARTIFACT", guidance);
         Assert.DoesNotContain("BASE GAME SIGNAL", guidance);
+    }
+
+    [Fact]
+    public void RealtimeGuidanceExcludesOldThreadsAfterNewerFindings()
+    {
+        var context = new PrivateVisualLoreContext(Corpus);
+        var now = DateTimeOffset.Parse("2026-07-29T12:00:00Z");
+        var oldCaveThread = new ExpeditionJournalEntry(
+            "old",
+            "route",
+            "Return to the old tower cave",
+            "This route was planned long ago.",
+            "River Lowlands",
+            "next",
+            ["cave"],
+            now.AddDays(-1));
+        var newestFinding = new ExpeditionJournalEntry(
+            "new",
+            "discovery",
+            "Forbidden archive reached",
+            "The raft transition led into an archive.",
+            "Forbidden Archive",
+            "confirmed",
+            ["archive"],
+            now);
+        var guidance = context.BuildRealtimeGuidanceContext(
+            new ExpeditionProgress
+            {
+                CampaignState = "Investigating Echoes of the Eye.",
+            },
+            new ExpeditionJournalBriefing(
+                2,
+                [oldCaveThread, newestFinding],
+                [oldCaveThread]),
+            "Forbidden Archive reels");
+
+        Assert.Contains("Forbidden archive reached", guidance);
+        Assert.DoesNotContain("Return to the old tower cave", guidance);
+        Assert.Contains("Older unlocked facts", guidance);
+        Assert.Contains("Never volunteer an older cave", guidance);
     }
 
     [Fact]

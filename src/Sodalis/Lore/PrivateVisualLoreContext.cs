@@ -118,7 +118,7 @@ public sealed class PrivateVisualLoreContext
         var orderedDiscoveries = progress.Discoveries
             .OrderBy(static item => item.DiscoveredAt);
         var selectedDiscoveries = comprehensiveRecap
-            ? orderedDiscoveries
+            ? orderedDiscoveries.TakeLast(1)
             : orderedDiscoveries.TakeLast(20);
         var discoveries = selectedDiscoveries
             .Select(
@@ -137,7 +137,7 @@ public sealed class PrivateVisualLoreContext
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var gameFacts = progress.GameProgress.ShipLogFacts
             .OrderBy(static item => item.RevealOrder ?? int.MaxValue)
-            .TakeLast(comprehensiveRecap ? 80 : 20)
+            .TakeLast(comprehensiveRecap ? 1 : 20)
             .Select(FormatGameFact)
             .ToArray();
         var confirmedItems = gameFacts.Concat(discoveries).ToArray();
@@ -146,7 +146,7 @@ public sealed class PrivateVisualLoreContext
             : string.Join(Environment.NewLine, confirmedItems);
         var memories = progress.CompanionMemories
             .OrderBy(static item => item.UpdatedAt)
-            .TakeLast(comprehensiveRecap ? 30 : 12)
+            .TakeLast(comprehensiveRecap ? 4 : 12)
             .Select(static item => $"- {item.Key}: {Compact(item.Value, 180)}")
             .ToArray();
         var sharedMemories = memories.Length == 0
@@ -158,54 +158,43 @@ public sealed class PrivateVisualLoreContext
                 !comprehensiveRecap
                 || !discoveryTitles.Contains(item.Title.Trim()))
             .OrderBy(static item => item.RecordedAt)
-            .TakeLast(comprehensiveRecap ? 40 : 12)
+            .TakeLast(comprehensiveRecap ? 1 : 12)
             .Select(FormatJournalEntry)
             .ToArray()
             ?? [];
-        var workingThreads = journal?.OpenThreads
-            .OrderBy(static item => item.RecordedAt)
-            .TakeLast(comprehensiveRecap ? 16 : 8)
-            .Select(FormatJournalEntry)
-            .ToArray()
-            ?? [];
+        string[] workingThreads = comprehensiveRecap
+            ? []
+            : journal?.OpenThreads
+                .OrderBy(static item => item.RecordedAt)
+                .TakeLast(8)
+                .Select(FormatJournalEntry)
+                .ToArray()
+                ?? [];
         var newestConfirmedJournal = journal?.RecentEntries
             .Where(IsConfirmedSharedEntry)
             .OrderByDescending(static item => item.RecordedAt)
-            .Take(4)
+            .Take(1)
             .Select(FormatJournalEntry)
             .ToArray()
             ?? [];
-        var newestOpenThreads = journal?.OpenThreads
-            .OrderByDescending(static item => item.RecordedAt)
-            .Take(2)
-            .Select(FormatJournalEntry)
-            .ToArray()
-            ?? [];
-
         var builder = new StringBuilder();
         builder.AppendLine("[SODALIS DISCLOSURE STATE — private control context]");
         if (comprehensiveRecap)
         {
             builder.AppendLine(
-                "Startup recap mode: synthesize the confirmed shared history below "
-                + "into one expressive returning-expedition greeting. This expanded "
-                + "history is the complete allowed recap source; do not advance beyond it.");
+                "Startup greeting mode: give a short fireside-style hello using only "
+                + "the single newest confirmed journal anchor below. Other context is "
+                + "private continuity support, not material to mention.");
             builder.AppendLine(
-                "Startup priority anchors (newest first): base the greeting on the "
-                + "newest confirmed journal moment and connect it to the newest open "
-                + "thread before considering older ship-log facts.");
+                "Startup priority anchor: recall only the newest confirmed journal "
+                + "moment, add one relevant lore-rich thought, and encourage further "
+                + "exploration. Do not recap older clues or open threads.");
             if (newestConfirmedJournal.Length > 0)
             {
                 builder.AppendLine("Newest confirmed journal moments:");
                 builder.AppendLine(string.Join(Environment.NewLine, newestConfirmedJournal));
             }
-            if (newestOpenThreads.Length > 0)
-            {
-                builder.AppendLine("Newest open investigative threads:");
-                builder.AppendLine(string.Join(Environment.NewLine, newestOpenThreads));
-            }
-            if (newestConfirmedJournal.Length == 0
-                && newestOpenThreads.Length == 0)
+            if (newestConfirmedJournal.Length == 0)
             {
                 builder.AppendLine(
                     "Use a warm neutral ready greeting without inventing a prior objective.");
@@ -278,6 +267,26 @@ public sealed class PrivateVisualLoreContext
         ArgumentNullException.ThrowIfNull(progress);
         ArgumentNullException.ThrowIfNull(journal);
 
+        var newestJournalFindings = journal.RecentEntries
+            .Where(IsConfirmedSharedEntry)
+            .OrderByDescending(static item => item.RecordedAt)
+            .Take(3)
+            .ToArray();
+        var newestFindingAt = newestJournalFindings
+            .Select(static item => (DateTimeOffset?)item.RecordedAt)
+            .FirstOrDefault()
+            ?? progress.Discoveries
+                .OrderByDescending(static item => item.DiscoveredAt)
+                .Select(static item => (DateTimeOffset?)item.DiscoveredAt)
+                .FirstOrDefault();
+        var freshOpenThreads = journal.OpenThreads
+            .OrderByDescending(static item => item.RecordedAt)
+            .Where(item =>
+                newestFindingAt is null
+                || item.RecordedAt >= newestFindingAt.Value.AddHours(-2))
+            .Take(2)
+            .ToArray();
+
         var queryParts = new List<string>();
         if (!string.IsNullOrWhiteSpace(gameStateQuery))
         {
@@ -286,18 +295,23 @@ public sealed class PrivateVisualLoreContext
 
         queryParts.Add(progress.CampaignState);
         queryParts.AddRange(
-            journal.OpenThreads
-                .TakeLast(4)
+            freshOpenThreads
                 .Select(
                     static item =>
                         $"{item.Title} {item.Details} {item.Location}"));
         queryParts.AddRange(
-            progress.Discoveries
-                .TakeLast(6)
-                .Select(static item => $"{item.Section} {item.Notes}"));
+            newestJournalFindings.Length > 0
+                ? newestJournalFindings.Select(
+                    static item =>
+                        $"{item.Title} {item.Details} {item.Location}")
+                : progress.Discoveries
+                    .OrderByDescending(static item => item.DiscoveredAt)
+                    .Take(3)
+                    .Select(static item => $"{item.Section} {item.Notes}"));
         queryParts.AddRange(
             progress.GameProgress.ShipLogFacts
-                .TakeLast(20)
+                .OrderByDescending(static item => item.RevealOrder ?? int.MinValue)
+                .Take(6)
                 .Select(static item => $"{item.EntryId} {item.FactId} {item.Text}"));
 
         var query = string.Join(" ", queryParts);
@@ -334,25 +348,29 @@ public sealed class PrivateVisualLoreContext
                 static result =>
                     $"- {result.Heading}: {Compact(result.Excerpt, 900)}")
             .ToArray();
-        var openThreads = journal.OpenThreads
-            .TakeLast(4)
+        var openThreads = freshOpenThreads
             .Select(FormatJournalEntry)
             .ToArray();
-        var recentDiscoveries = progress.Discoveries
-            .TakeLast(6)
-            .Select(
-                static item =>
-                {
-                    var notes = string.IsNullOrWhiteSpace(item.Notes)
-                        ? ""
-                        : $": {Compact(item.Notes, 180)}";
-                    return $"- {Compact(item.Section, 120)}{notes}";
-                })
-            .ToArray();
+        var recentDiscoveries = newestJournalFindings.Length > 0
+            ? newestJournalFindings
+                .Select(FormatJournalEntry)
+                .ToArray()
+            : progress.Discoveries
+                .OrderByDescending(static item => item.DiscoveredAt)
+                .Take(3)
+                .Select(
+                    static item =>
+                    {
+                        var notes = string.IsNullOrWhiteSpace(item.Notes)
+                            ? ""
+                            : $": {Compact(item.Notes, 180)}";
+                        return $"- {Compact(item.Section, 120)}{notes}";
+                    })
+                .ToArray();
         var relevantKnownFacts = SelectRelevantKnownFacts(
             progress.GameProgress.ShipLogFacts,
             query,
-            maximumResults: 8);
+            maximumResults: 3);
 
         var builder = new StringBuilder();
         builder.AppendLine("[SODALIS REALTIME GUIDANCE — private, never quote or mention]");
@@ -374,6 +392,13 @@ public sealed class PrivateVisualLoreContext
             + "playful beat after the useful point. Ask a question only when the answer will "
             + "change the next nudge; do not interrogate the traveler every turn.");
         builder.AppendLine(
+            "Recency rule: the newest findings below define the active continuity. Older "
+            + "unlocked facts and completed visited locations are background boundaries only. "
+            + "Never volunteer an older cave, route, clue, or solved mechanism unless fresh "
+            + "telemetry places the traveler there, the traveler explicitly raises it, or it "
+            + "directly explains the single newest finding. Do not recycle a completed location "
+            + "merely because its words overlap the current region.");
+        builder.AppendLine(
             "Coarse campaign label: " + Compact(progress.CampaignState, 240)
             + " Confirmed progress below is newer and authoritative when this label is broad.");
         builder.AppendLine("Most recent confirmed discoveries:");
@@ -386,7 +411,7 @@ public sealed class PrivateVisualLoreContext
             relevantKnownFacts.Length == 0
                 ? "- No unlocked ship-log fact matched this current context."
                 : string.Join(Environment.NewLine, relevantKnownFacts));
-        builder.AppendLine("Open investigative threads:");
+        builder.AppendLine("Fresh investigative threads near the newest finding:");
         builder.AppendLine(
             openThreads.Length == 0
                 ? "- No open thread is recorded; infer cautiously from fresh game state and conversation."

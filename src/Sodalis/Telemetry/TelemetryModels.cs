@@ -89,7 +89,14 @@ public sealed record TelemetryInteractionState(
     string? LookTargetType,
     string? LookTargetName,
     double? LookTargetDistance,
-    string? InteractionPrompt);
+    string? InteractionPrompt)
+{
+    public string? LookTargetIdentityConfidence { get; init; }
+    public string? LookTargetIdentityBasis { get; init; }
+    public string? NearbyNpcName { get; init; }
+    public double? NearbyNpcDistance { get; init; }
+    public int? NearbyNpcCount { get; init; }
+}
 
 public sealed record TelemetrySnapshot(
     int ProtocolVersion,

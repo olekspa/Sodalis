@@ -6,6 +6,8 @@ namespace OuterWildsTelemetry.Trackers;
 
 internal sealed class GameStateCollector
 {
+    private const float NearbyNpcRadiusMeters = 6f;
+    private const float DialogueTreeRefreshSeconds = 2f;
     private static readonly object ReflectionCacheGate = new object();
     private static readonly Dictionary<string, System.Reflection.FieldInfo>
         FieldCache = new Dictionary<string, System.Reflection.FieldInfo>();
@@ -24,6 +26,7 @@ internal sealed class GameStateCollector
     private DreamArrivalPoint[] _dreamArrivalPoints = Array.Empty<DreamArrivalPoint>();
     private DreamCampfire[] _dreamCampfires = Array.Empty<DreamCampfire>();
     private DreamWorldController _dreamWorldController;
+    private float _nextDialogueTreeRefreshAt;
 
     public GameStateCollector(TelemetryConfig config)
     {
@@ -42,6 +45,7 @@ internal sealed class GameStateCollector
         _dreamArrivalPoints = Array.Empty<DreamArrivalPoint>();
         _dreamCampfires = Array.Empty<DreamCampfire>();
         _dreamWorldController = null;
+        _nextDialogueTreeRefreshAt = 0f;
         _lookTargetFilter.Reset();
 
         if (scene != OWScene.SolarSystem && scene != OWScene.EyeOfTheUniverse)
@@ -53,7 +57,7 @@ internal sealed class GameStateCollector
         _shipDamage = UnityEngine.Object.FindObjectOfType<ShipDamageController>();
         _shipCockpit = UnityEngine.Object.FindObjectOfType<ShipCockpitController>();
         _shipResources = UnityEngine.Object.FindObjectOfType<ShipResources>();
-        _dialogueTrees = UnityEngine.Object.FindObjectsOfType<CharacterDialogueTree>();
+        RefreshDialogueTrees();
         _astroObjects = UnityEngine.Object.FindObjectsOfType<AstroObject>();
         _dreamArrivalPoints = UnityEngine.Object.FindObjectsOfType<DreamArrivalPoint>();
         _dreamCampfires = UnityEngine.Object.FindObjectsOfType<DreamCampfire>();
@@ -504,6 +508,7 @@ internal sealed class GameStateCollector
 
     private InteractionSnapshot CollectInteraction()
     {
+        RefreshDialogueTrees();
         CharacterDialogueTree activeDialogue = null;
         if (_dialogueTrees != null)
         {
@@ -520,6 +525,7 @@ internal sealed class GameStateCollector
                 Time.realtimeSinceStartup,
                 _config.LookTargetStableMilliseconds)
             : null;
+        var nearbyNpc = FindNearbyNpc();
         return new InteractionSnapshot
         {
             DialogueActive = SafeNullable(() => PlayerState.InConversation()),
@@ -534,36 +540,182 @@ internal sealed class GameStateCollector
             LookTargetName = reading?.Name,
             LookTargetDistance = reading?.Distance,
             InteractionPrompt = reading?.Prompt,
+            LookTargetIdentityConfidence = reading?.IdentityConfidence,
+            LookTargetIdentityBasis = reading?.IdentityBasis,
+            NearbyNpcName = nearbyNpc?.Name,
+            NearbyNpcDistance = nearbyNpc?.Distance,
+            NearbyNpcCount = nearbyNpc?.Count,
         };
+    }
+
+    private NearbyNpcReading FindNearbyNpc()
+    {
+        var origin = Safe(() => Locator.GetActiveCamera())?.transform
+            ?? Safe(() => Locator.GetPlayerTransform());
+        if (origin == null || _dialogueTrees == null)
+        {
+            return null;
+        }
+
+        var nearby = _dialogueTrees
+            .Where(item =>
+                item != null
+                && item.gameObject.scene.IsValid()
+                && (item.gameObject.activeInHierarchy
+                    || item.transform.parent?.gameObject.activeInHierarchy == true))
+            .Select(item => new
+            {
+                Tree = item,
+                Distance = Vector3.Distance(
+                    origin.position,
+                    item.transform.position),
+            })
+            .Where(item => item.Distance <= NearbyNpcRadiusMeters)
+            .OrderBy(item => item.Distance)
+            .ToArray();
+        if (nearby.Length == 0)
+        {
+            return null;
+        }
+
+        var nearest = nearby[0];
+        var canonicalName = ReadableNames.Humanize(
+                ReflectionValue<string>(nearest.Tree, "_characterName"))
+            ?? MeaningfulParentName(nearest.Tree.gameObject);
+        if (string.IsNullOrWhiteSpace(canonicalName))
+        {
+            return null;
+        }
+
+        return new NearbyNpcReading(
+            canonicalName,
+            nearest.Distance,
+            nearby.Length);
+    }
+
+    private void RefreshDialogueTrees()
+    {
+        var now = Time.realtimeSinceStartup;
+        if (now < _nextDialogueTreeRefreshAt)
+        {
+            return;
+        }
+
+        _nextDialogueTreeRefreshAt = now + DialogueTreeRefreshSeconds;
+        var current = Safe(
+            () => Resources
+                .FindObjectsOfTypeAll<CharacterDialogueTree>()
+                .Where(item =>
+                    item != null
+                    && item.gameObject.scene.IsValid()
+                    && (item.gameObject.activeInHierarchy
+                        || item.transform.parent?.gameObject.activeInHierarchy == true))
+                .ToArray());
+        if (current != null)
+        {
+            _dialogueTrees = current;
+        }
+    }
+
+    private sealed class NearbyNpcReading
+    {
+        public NearbyNpcReading(string name, float distance, int count)
+        {
+            Name = name;
+            Distance = distance;
+            Count = count;
+        }
+
+        public string Name { get; }
+        public float Distance { get; }
+        public int Count { get; }
     }
 
     private LookTargetReading RaycastLookTarget()
     {
         var camera = Safe(() => Locator.GetActiveCamera());
-        if (camera == null
-            || !Physics.Raycast(
-                camera.transform.position,
-                camera.transform.forward,
-                out var hit,
-                25f,
-                Physics.DefaultRaycastLayers,
-                QueryTriggerInteraction.Collide)
-            || hit.collider == null)
+        if (camera == null)
         {
             return null;
         }
 
+        var hits = Safe(
+                () => Physics.RaycastAll(
+                    camera.transform.position,
+                    camera.transform.forward,
+                    25f,
+                    Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Collide))
+            ?.Where(hit => hit.collider != null)
+            .OrderBy(hit => hit.distance)
+            .ToArray();
+        if (hits == null || hits.Length == 0)
+        {
+            return null;
+        }
+
+        var nearestDistance = hits[0].distance;
+        LookTargetReading fallback = null;
+        foreach (var hit in hits.Where(
+                     hit => hit.distance <= nearestDistance + 0.75f))
+        {
+            var reading = BuildLookTargetReading(hit);
+            if (reading == null)
+            {
+                continue;
+            }
+
+            if (string.Equals(
+                    reading.IdentityConfidence,
+                    "direct",
+                    StringComparison.Ordinal))
+            {
+                return reading;
+            }
+
+            fallback ??= reading;
+        }
+
+        return fallback;
+    }
+
+    private static LookTargetReading BuildLookTargetReading(RaycastHit hit)
+    {
         var gameObject = hit.collider.gameObject;
         var prompt = CurrentInteractionPrompt(gameObject);
+        var componentNames = gameObject
+            .GetComponentsInParent<Component>()
+            .Select(item => item.GetType().Name)
+            .ToArray();
+        var semanticObject = SemanticObjectRegistry.Match(
+            componentNames,
+            HierarchyNames(gameObject),
+            prompt);
         var category = InteractionSemantics.Category(prompt)
-            ?? Classify(gameObject, prompt);
-        var name = LookTargetName(gameObject, category);
+            ?? semanticObject?.Category
+            ?? Classify(gameObject, prompt, componentNames);
+        var identity = LookTargetIdentity(gameObject, category);
+        var name = identity.Name;
         var semanticName = InteractionSemantics.Name(prompt);
         if (!string.IsNullOrWhiteSpace(semanticName)
             && (string.IsNullOrWhiteSpace(name)
                 || InteractionSemantics.IsGenericObjectName(name)))
         {
             name = semanticName;
+        }
+        if (semanticObject != null
+            && (string.IsNullOrWhiteSpace(name)
+                || InteractionSemantics.IsGenericObjectName(name)
+                || string.Equals(
+                    category,
+                    semanticObject.Category,
+                    StringComparison.Ordinal)))
+        {
+            name = semanticObject.Name;
+            identity = new IdentityReading(
+                name,
+                "direct",
+                semanticObject.Basis);
         }
 
         if ((string.Equals(
@@ -583,40 +735,85 @@ internal sealed class GameStateCollector
             Name = name ?? prompt ?? ReadableNames.Humanize(category),
             Distance = hit.distance,
             Prompt = prompt,
+            IdentityConfidence = identity.Confidence,
+            IdentityBasis = identity.Basis,
         };
     }
 
-    private static string LookTargetName(GameObject gameObject, string category)
+    private static IdentityReading LookTargetIdentity(
+        GameObject gameObject,
+        string category)
     {
         var dialogue = gameObject.GetComponentInParent<CharacterDialogueTree>();
         if (dialogue != null)
         {
-            return ReadableNames.Humanize(
-                    ReflectionValue<string>(dialogue, "_characterName"))
-                ?? MeaningfulParentName(dialogue.gameObject);
+            var canonicalName = ReadableNames.Humanize(
+                ReflectionValue<string>(dialogue, "_characterName"));
+            if (!string.IsNullOrWhiteSpace(canonicalName))
+            {
+                return new IdentityReading(
+                    canonicalName,
+                    "direct",
+                    "CharacterDialogueTree canonical character name");
+            }
+
+            return new IdentityReading(
+                MeaningfulParentName(dialogue.gameObject),
+                "probable",
+                "NPC dialogue component and readable hierarchy name");
         }
 
         var item = gameObject.GetComponentInParent<OWItem>();
         if (item != null)
         {
-            return Safe(() => item.GetDisplayName())
-                ?? MeaningfulParentName(item.gameObject);
+            return new IdentityReading(
+                Safe(() => item.GetDisplayName())
+                    ?? MeaningfulParentName(item.gameObject),
+                "direct",
+                "held-item display name");
         }
 
         var component = gameObject.GetComponentInParent<ShipComponent>();
         if (component != null)
         {
-            return ReadableNames.Humanize(component.componentName.ToString());
+            return new IdentityReading(
+                ReadableNames.Humanize(component.componentName.ToString()),
+                "direct",
+                "ship component identifier");
         }
 
         var signal = gameObject.GetComponentInParent<AudioSignal>();
         if (signal != null)
         {
-            return ReadableNames.Humanize(
-                Safe(() => AudioSignal.SignalNameToString(signal.GetName())));
+            return new IdentityReading(
+                ReadableNames.Humanize(
+                    Safe(() => AudioSignal.SignalNameToString(signal.GetName()))),
+                "direct",
+                "audio signal identifier");
         }
 
-        return MeaningfulParentName(gameObject);
+        return new IdentityReading(
+            MeaningfulParentName(gameObject),
+            string.Equals(category, "NPC", StringComparison.Ordinal)
+                ? "possible"
+                : null,
+            string.Equals(category, "NPC", StringComparison.Ordinal)
+                ? "NPC interaction semantics and hierarchy name"
+                : null);
+    }
+
+    private sealed class IdentityReading
+    {
+        public IdentityReading(string name, string confidence, string basis)
+        {
+            Name = name;
+            Confidence = confidence;
+            Basis = basis;
+        }
+
+        public string Name { get; }
+        public string Confidence { get; }
+        public string Basis { get; }
     }
 
     private static string CurrentInteractionPrompt(GameObject gameObject)
@@ -666,7 +863,19 @@ internal sealed class GameStateCollector
         return null;
     }
 
-    private static string Classify(GameObject gameObject, string prompt)
+    private static IEnumerable<string> HierarchyNames(GameObject gameObject)
+    {
+        var current = gameObject?.transform;
+        for (var depth = 0; current != null && depth < 8; depth++, current = current.parent)
+        {
+            yield return current.gameObject.name;
+        }
+    }
+
+    private static string Classify(
+        GameObject gameObject,
+        string prompt,
+        IReadOnlyCollection<string> componentNames)
     {
         if (gameObject.GetComponentInParent<CharacterDialogueTree>() != null)
         {
@@ -697,10 +906,6 @@ internal sealed class GameStateCollector
             return "SIGNAL_SOURCE";
         }
 
-        var componentNames = gameObject
-            .GetComponentsInParent<Component>()
-            .Select(item => item.GetType().Name)
-            .ToArray();
         if (componentNames.Any(item => item.IndexOf("Door", StringComparison.OrdinalIgnoreCase) >= 0))
         {
             return "DOOR";

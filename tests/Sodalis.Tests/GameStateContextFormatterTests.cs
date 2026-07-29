@@ -41,6 +41,147 @@ public sealed class GameStateContextFormatterTests
     }
 
     [Fact]
+    public void CanonicalNpcTargetProducesDirectIdentityEvidence()
+    {
+        var baseline = Snapshot(Now.AddSeconds(-1));
+        var snapshot = baseline with
+        {
+            Interaction = baseline.Interaction! with
+            {
+                LookTargetIdentityConfidence = "direct",
+                LookTargetIdentityBasis =
+                    "CharacterDialogueTree canonical character name",
+            },
+        };
+        var context = Format(snapshot);
+
+        Assert.Contains(
+            "Identity evidence: DIRECT: center target is canonical NPC Riebeck",
+            context);
+        Assert.Contains("State the name confidently", context);
+    }
+
+    [Fact]
+    public void ActiveConversationPartnerOutranksLookTargetInference()
+    {
+        var baseline = Snapshot(Now.AddSeconds(-1));
+        var snapshot = baseline with
+        {
+            Interaction = baseline.Interaction! with
+            {
+                DialogueActive = true,
+                ConversationPartner = "Slate",
+            },
+        };
+        var context = Format(snapshot);
+
+        Assert.Contains(
+            "Identity evidence: DIRECT: active conversation partner is Slate",
+            context);
+    }
+
+    [Fact]
+    public void SingleNearbyNpcCanBeNamedWithoutCenteringThem()
+    {
+        var baseline = Snapshot(Now.AddSeconds(-1));
+        var snapshot = baseline with
+        {
+            Interaction = baseline.Interaction! with
+            {
+                LookTargetType = null,
+                LookTargetName = null,
+                NearbyNpcName = "Slate",
+                NearbyNpcDistance = 1.4,
+                NearbyNpcCount = 1,
+            },
+        };
+        var context = Format(snapshot);
+
+        Assert.Contains(
+            "Identity evidence: NEARBY: Slate is the only NPC within 6m",
+            context);
+        Assert.Contains("state the name naturally and confidently", context);
+        Assert.Contains("Do not mention proximity tracking", context);
+    }
+
+    [Fact]
+    public void MultipleNearbyNpcsRemainTentative()
+    {
+        var baseline = Snapshot(Now.AddSeconds(-1));
+        var snapshot = baseline with
+        {
+            Interaction = baseline.Interaction! with
+            {
+                LookTargetType = null,
+                LookTargetName = null,
+                NearbyNpcName = "Slate",
+                NearbyNpcDistance = 1.4,
+                NearbyNpcCount = 2,
+            },
+        };
+        var context = Format(snapshot);
+
+        Assert.Contains("Identity evidence: NEARBY-AMBIGUOUS", context);
+        Assert.Contains("6m; the nearest is Slate", context);
+        Assert.Contains("tentative candidate", context);
+    }
+
+    [Fact]
+    public void ReadableNpcHierarchyNameIsOnlyProbable()
+    {
+        var baseline = Snapshot(Now.AddSeconds(-1));
+        var snapshot = baseline with
+        {
+            Interaction = baseline.Interaction! with
+            {
+                LookTargetIdentityConfidence = "probable",
+                LookTargetIdentityBasis =
+                    "NPC dialogue component and readable hierarchy name",
+            },
+        };
+        var context = Format(snapshot);
+
+        Assert.Contains("Identity evidence: PROBABLE", context);
+        Assert.Contains("Say \"likely\" or \"should be\"", context);
+    }
+
+    [Fact]
+    public void UnnamedNpcProducesAmbiguousCandidateGuidance()
+    {
+        var baseline = Snapshot(Now.AddSeconds(-1));
+        var snapshot = baseline with
+        {
+            Interaction = baseline.Interaction! with
+            {
+                LookTargetName = null,
+            },
+        };
+        var context = Format(snapshot);
+
+        Assert.Contains("Identity evidence: AMBIGUOUS", context);
+        Assert.Contains("short candidate list", context);
+    }
+
+    [Fact]
+    public void PreciseLocationWithoutNpcAllowsOnlyTentativeInference()
+    {
+        var baseline = Snapshot(Now.AddSeconds(-1));
+        var snapshot = baseline with
+        {
+            Interaction = baseline.Interaction! with
+            {
+                LookTargetType = null,
+                LookTargetName = null,
+            },
+        };
+        var context = Format(snapshot);
+
+        Assert.Contains("Identity evidence: LOCATION-ONLY", context);
+        Assert.Contains("one explicitly tentative candidate", context);
+        Assert.Contains("never mention IDs", context);
+    }
+
+    [Fact]
     public void PlayerContextIncludesOnlyAffirmativeOrActionableState()
     {
         var baseline = Snapshot(Now.AddSeconds(-1));
@@ -357,4 +498,25 @@ public sealed class GameStateContextFormatterTests
                 "Signalscope", true, null, null, null, false, null),
             new TelemetryInteractionState(
                 false, null, null, "NPC", "Riebeck", 2.5, "Talk"));
+
+    private static string Format(TelemetrySnapshot snapshot)
+    {
+        var status = new OuterWildsTelemetryStatus(
+            true,
+            true,
+            "websocket",
+            Now,
+            Now,
+            snapshot.TimestampUtc,
+            snapshot.Sequence,
+            0,
+            "0.1.0",
+            null);
+        return GameStateContextFormatter.Format(
+            snapshot,
+            [],
+            status,
+            TimeSpan.FromSeconds(3),
+            Now);
+    }
 }

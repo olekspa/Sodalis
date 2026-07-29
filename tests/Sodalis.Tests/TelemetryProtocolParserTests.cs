@@ -32,7 +32,9 @@ public sealed class TelemetryProtocolParserTests
                 "interaction": {
                   "lookTargetType": "NPC",
                   "lookTargetName": "Riebeck",
-                  "lookTargetDistance": 2.5
+                  "lookTargetDistance": 2.5,
+                  "lookTargetIdentityConfidence": "direct",
+                  "lookTargetIdentityBasis": "CharacterDialogueTree canonical character name"
                 }
               }
             }
@@ -47,6 +49,12 @@ public sealed class TelemetryProtocolParserTests
         Assert.Equal("active sector hierarchy", result.Snapshot.Location.AreaBasis);
         Assert.Equal("Hidden Gorge", result.Snapshot.Location.DreamEntryArea);
         Assert.Equal("Riebeck", result.Snapshot.Interaction!.LookTargetName);
+        Assert.Equal(
+            "direct",
+            result.Snapshot.Interaction.LookTargetIdentityConfidence);
+        Assert.Contains(
+            "canonical character name",
+            result.Snapshot.Interaction.LookTargetIdentityBasis);
     }
 
     [Fact]

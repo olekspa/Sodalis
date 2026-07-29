@@ -223,6 +223,43 @@ public sealed class OwnedVoiceLifecycleTests
     }
 
     [Fact]
+    public async Task MissingFinalTranscriptPromotesStableProvisionalInvestigation()
+    {
+        var (service, dataDirectory) = CreateService();
+        SetPrivateField(service, "_threadId", "voice-thread");
+
+        InvokeNotification(
+            service,
+            "thread/realtime/transcript/delta",
+            """
+            {"threadId":"voice-thread","role":"user","text":"please investigate"}
+            """);
+
+        await Task.Delay(TimeSpan.FromMilliseconds(3250));
+
+        Assert.Equal(0, GetPrivateField(service, "_provisionalVisualMute"));
+        Assert.Equal(1, GetPrivateField(service, "_pendingUserTranscripts"));
+        Assert.Equal(
+            "please investigate",
+            GetPrivateField(service, "_lastQueuedTranscript"));
+
+        InvokeNotification(
+            service,
+            "thread/realtime/transcript/done",
+            """
+            {"threadId":"voice-thread","role":"user","text":"please investigate this"}
+            """);
+
+        Assert.Equal(1, GetPrivateField(service, "_pendingUserTranscripts"));
+        Assert.Equal(
+            "please investigate",
+            GetPrivateField(service, "_lastQueuedTranscript"));
+
+        await service.DisposeAsync();
+        Directory.Delete(dataDirectory, recursive: true);
+    }
+
+    [Fact]
     public async Task DeferredHeartbeatMovesDeadlineBeyondCurrentActivity()
     {
         var (service, dataDirectory) = CreateService();

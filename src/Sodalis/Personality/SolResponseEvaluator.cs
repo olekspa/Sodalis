@@ -94,7 +94,7 @@ public static partial class SolResponseEvaluator
             qualityScore -= 20;
             corrections.Add(
                 "The previous turn overran the conversational floor. Answer the immediate point "
-                + "in two to five sentences and stop; do not add a second lore tangent, joke, "
+                + "in one to three sentences and stop; do not add a second lore tangent, joke, "
                 + "compliment, or invitation.");
         }
 

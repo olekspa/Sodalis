@@ -30,6 +30,45 @@ public sealed class ModTelemetryLogicTests
         Assert.True(InteractionSemantics.IsGenericObjectName("Attach Point"));
     }
 
+    [Theory]
+    [InlineData("DarkMatterBubbleController", "HAZARD", "Ghost Matter")]
+    [InlineData("DreamCampfire", "CAMPFIRE", "Campfire")]
+    [InlineData("DreamLanternItem", "ARTIFACT", "Artifact")]
+    [InlineData("SlideReelSocket", "SLIDE_REEL", "Slide Reel")]
+    [InlineData("SingleSlideProjector", "PROJECTION_DEVICE", "Slide Projector")]
+    [InlineData("MindProjectorTrigger", "PROJECTION_DEVICE", "Projection Device")]
+    [InlineData("VisionTorchItem", "PROJECTION_DEVICE", "Vision Torch")]
+    [InlineData("WarpCoreItem", "WARP_CORE", "Warp Core")]
+    public void SemanticRegistryRecognizesImportantWorldObjects(
+        string componentName,
+        string expectedCategory,
+        string expectedName)
+    {
+        var match = SemanticObjectRegistry.Match(
+            new[] { componentName },
+            Array.Empty<string>(),
+            null);
+
+        Assert.NotNull(match);
+        Assert.Equal(expectedCategory, match.Category);
+        Assert.Equal(expectedName, match.Name);
+        Assert.Equal("semantic component registry", match.Basis);
+    }
+
+    [Fact]
+    public void SemanticRegistryRecognizesGhostMatterFromColliderHierarchy()
+    {
+        var match = SemanticObjectRegistry.Match(
+            new[] { "SphereCollider" },
+            new[] { "DarkMatterVolume" },
+            null);
+
+        Assert.NotNull(match);
+        Assert.Equal("HAZARD", match.Category);
+        Assert.Equal("Ghost Matter", match.Name);
+        Assert.Equal("semantic hierarchy registry", match.Basis);
+    }
+
     [Fact]
     public void SnapshotSerializationUsesVersionedCamelCaseEnvelope()
     {

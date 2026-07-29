@@ -42,7 +42,14 @@ Each UTF-8 WebSocket message and fallback state file is an envelope:
 ```
 
 `kind` is `snapshot` or `event`. Snapshots cover game/loop, location, player,
-ship, tools, probe, signals, stable center look target, and active dialogue.
+ship, tools, probe, signals, stable center look target, active dialogue,
+canonical NPC identity evidence, and the nearest active NPC within six meters.
+The NPC registry is refreshed every two seconds so streamed characters that
+appear after scene initialization are included.
+Stable targets also use a spoiler-safe semantic registry for Ghost Matter,
+campfires, artifacts, slide reels, projection devices, vision torches, warp
+cores, gravity crystals, and scout launchers. These identities primarily ground
+direct traveler questions; a target change alone is not a proactive speech cue.
 Events are deduplicated transitions such as location/tool/target changes,
 death, ship entry, probe launch, discoveries, component damage, and major
 world events.

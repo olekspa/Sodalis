@@ -8,6 +8,8 @@ internal sealed class LookTargetReading
     public string Name { get; set; }
     public float Distance { get; set; }
     public string Prompt { get; set; }
+    public string IdentityConfidence { get; set; }
+    public string IdentityBasis { get; set; }
 
     public string Key => $"{Category}|{Name}";
 }

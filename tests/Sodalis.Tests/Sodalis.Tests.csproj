@@ -35,5 +35,7 @@
              Link="ModTelemetry\ReadableNameNormalizer.cs" />
     <Compile Include="..\..\outer-wilds-telemetry\src\OuterWildsTelemetry\Trackers\InteractionSemantics.cs"
              Link="ModTelemetry\InteractionSemantics.cs" />
+    <Compile Include="..\..\outer-wilds-telemetry\src\OuterWildsTelemetry\Trackers\SemanticObjectRegistry.cs"
+             Link="ModTelemetry\SemanticObjectRegistry.cs" />
   </ItemGroup>
 </Project>

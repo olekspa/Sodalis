@@ -52,11 +52,11 @@ public sealed class GroundedLatencyBridgeDirector
     private static readonly string[][] InvestigationFillerStages =
     [
         [
-            "Oh—now you have my attention.",
-            "Wait—hah, I’m properly curious.",
-            "Ooh… all right, I’m invested.",
-            "Ah! There goes my self-control.",
-            "Oh! One careful thought.",
+            "Oh—hah, now you have my attention.",
+            "Wait—oh, I’m properly curious.",
+            "Ooh… yes, I’m completely invested.",
+            "Ah! There goes my scientific self-control.",
+            "Oh! Hah—one careful thought.",
             "Pff—dignity remains strictly optional.",
             "Uh—oh! Curiosity has the controls.",
             "Ooh… now we’re talking.",
@@ -95,10 +95,10 @@ public sealed class GroundedLatencyBridgeDirector
 
     private static readonly TimeSpan[] InvestigationFillerDelays =
     [
-        TimeSpan.FromMilliseconds(250),
-        TimeSpan.FromMilliseconds(900),
-        TimeSpan.FromMilliseconds(1200),
-        TimeSpan.FromMilliseconds(1500),
+        TimeSpan.FromMilliseconds(100),
+        TimeSpan.FromMilliseconds(600),
+        TimeSpan.FromMilliseconds(850),
+        TimeSpan.FromMilliseconds(1100),
     ];
 
     private int _sequence;
@@ -183,7 +183,7 @@ public static class GroundedLatencyBridgePolicy
     {
         if (realtimeOutputActive
             || bridgeAlreadyInProgress
-            || sincePreviousBridge < TimeSpan.FromSeconds(3))
+            || sincePreviousBridge < TimeSpan.FromSeconds(1))
         {
             return false;
         }
