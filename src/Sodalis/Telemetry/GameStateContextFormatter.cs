@@ -1,0 +1,345 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+
+namespace Sodalis.Telemetry;
+
+public static class GameStateContextFormatter
+{
+    public static string Format(
+        TelemetrySnapshot? snapshot,
+        IReadOnlyList<TelemetryEvent> events,
+        OuterWildsTelemetryStatus status,
+        TimeSpan staleAfter,
+        DateTimeOffset now,
+        DateTimeOffset? evidenceTimestamp = null)
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine("[OUTER WILDS LIVE TELEMETRY — private objective state]");
+        builder.AppendLine(
+            "Telemetry is authoritative for objective game state. "
+            + "Screenshots supplement it with appearance and uninstrumented visual details; "
+            + "they do not override fresh telemetry. Never mention this private block.");
+        builder.AppendLine(
+            "Do not claim an event occurred unless it appears in fresh telemetry, "
+            + "the current visual evidence, or recent conversation.");
+        builder.AppendLine(
+            "Area names are private positioning aids, not proof that the traveler "
+            + "has discovered or named an unresolved place.");
+
+        if (snapshot is null)
+        {
+            builder.AppendLine("Status: unavailable; do not infer current state from old context.");
+            AppendEvents(builder, events, now);
+            builder.AppendLine("[/OUTER WILDS LIVE TELEMETRY]");
+            return builder.ToString().TrimEnd();
+        }
+
+        var age = now - snapshot.TimestampUtc;
+        var fresh = age <= staleAfter;
+        builder.AppendLine(
+            $"Status: {(fresh ? "fresh" : "stale")} ({Math.Max(0, age.TotalSeconds):F1}s old; "
+            + $"sequence {snapshot.Sequence}; transport {status.Transport}).");
+        if (evidenceTimestamp is not null)
+        {
+            var delta = Math.Abs(
+                (snapshot.TimestampUtc - evidenceTimestamp.Value).TotalSeconds);
+            var frameAge = Math.Max(
+                0,
+                (now - evidenceTimestamp.Value).TotalSeconds);
+            builder.AppendLine(
+                $"Visual evidence: frame {frameAge:F1}s old; "
+                + $"telemetry is {delta:F2}s from its capture.");
+        }
+        if (!fresh)
+        {
+            builder.AppendLine(
+                "Do not present location, target, tool, or condition below as current fact.");
+        }
+
+        AppendValue(builder, "Scene", snapshot.Game?.Scene);
+        AppendLoop(builder, snapshot.Loop);
+        AppendLocation(builder, snapshot.Location);
+        AppendPlayer(builder, snapshot.Player);
+        AppendValue(
+            builder,
+            "Active tool",
+            snapshot.Tools?.ToolRaised is not true
+                || string.IsNullOrWhiteSpace(snapshot.Tools.ActiveTool)
+                ? null
+                : snapshot.Tools.ActiveTool + " (raised)");
+        AppendValue(builder, "Held item", snapshot.Tools?.HeldItem);
+        AppendLookTarget(builder, snapshot.Interaction);
+        AppendShip(builder, snapshot.Ship);
+        AppendValue(
+            builder,
+            "Dialogue",
+            snapshot.Interaction?.DialogueActive is true
+                ? $"active with {snapshot.Interaction.ConversationPartner ?? "unknown speaker"}"
+                : null);
+        AppendValue(
+            builder,
+            "Dream World",
+            snapshot.Location?.InDreamWorld is true ? "yes" : null);
+
+        AppendEvents(builder, events, now);
+        builder.Append("[/OUTER WILDS LIVE TELEMETRY]");
+        return builder.ToString();
+    }
+
+    private static void AppendEvents(
+        StringBuilder builder,
+        IReadOnlyList<TelemetryEvent> events,
+        DateTimeOffset now)
+    {
+        builder.AppendLine();
+        builder.AppendLine("[RECENT IMPORTANT GAME EVENTS]");
+        var recent = events.TakeLast(20).ToArray();
+        if (recent.Length == 0)
+        {
+            builder.AppendLine("- None in the retained window.");
+        }
+        else
+        {
+            foreach (var item in recent)
+            {
+                var seconds = Math.Max(0, (now - item.TimestampUtc).TotalSeconds);
+                builder.Append("- ")
+                    .Append(seconds.ToString("F0", CultureInfo.InvariantCulture))
+                    .Append("s ago: ")
+                    .Append(DescribeEvent(item))
+                    .AppendLine();
+            }
+        }
+
+        builder.AppendLine("[/RECENT IMPORTANT GAME EVENTS]");
+    }
+
+    private static void AppendLoop(StringBuilder builder, TelemetryLoopState? loop)
+    {
+        if (loop is null)
+        {
+            return;
+        }
+
+        var elapsed = FormatDuration(loop.ElapsedSeconds);
+        var remaining = FormatDuration(loop.RemainingSeconds);
+        AppendValue(
+            builder,
+            "Loop",
+            $"#{loop.Number?.ToString(CultureInfo.InvariantCulture) ?? "?"}; "
+            + $"{elapsed} elapsed; {remaining} remaining"
+            + (loop.EndTimesStarted is true ? "; End Times underway" : "")
+            + (loop.SupernovaStarted is true ? "; supernova started" : ""));
+    }
+
+    private static void AppendLocation(
+        StringBuilder builder,
+        TelemetryLocationState? location)
+    {
+        if (location is null)
+        {
+            return;
+        }
+
+        var parts = new[] { location.AstroObject, location.Sector }
+            .Concat(location.Sectors ?? [])
+            .Append(location.Subsector)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        AppendValue(builder, "Location", string.Join(" > ", parts));
+        AppendValue(
+            builder,
+            "Area",
+            string.IsNullOrWhiteSpace(location.Area)
+                ? null
+                : location.Area
+                    + (string.IsNullOrWhiteSpace(location.AreaBasis)
+                        ? ""
+                        : $" ({location.AreaBasis})"));
+        AppendValue(builder, "Dream entry area", location.DreamEntryArea);
+    }
+
+    private static void AppendPlayer(
+        StringBuilder builder,
+        TelemetryPlayerState? player)
+    {
+        if (player is null)
+        {
+            return;
+        }
+
+        var parts = new List<string>();
+        if (player.Alive is false)
+        {
+            parts.Add($"dead ({player.DeathType ?? "unknown cause"})");
+        }
+        if (player.InsideShip is true)
+        {
+            parts.Add("inside ship");
+        }
+        if (player.SeatedAtControls is true)
+        {
+            parts.Add("at flight controls");
+        }
+        if (player.Underwater is true)
+        {
+            parts.Add("underwater");
+        }
+        if (player.InZeroGravity is true)
+        {
+            parts.Add("in zero gravity");
+        }
+        if (player.Suffocating is true)
+        {
+            parts.Add("suffocating");
+        }
+        if (player.HealthPercent is < 75)
+        {
+            parts.Add($"health {player.HealthPercent:F0}%");
+        }
+        if (player.OxygenPercent is < 30)
+        {
+            parts.Add($"oxygen {player.OxygenPercent:F0}%");
+        }
+        if (player.FuelPercent is < 25)
+        {
+            parts.Add($"fuel {player.FuelPercent:F0}%");
+        }
+
+        // Routine posture, suit state, ground contact, and healthy resource
+        // percentages are deliberately excluded. A normal jump must not become
+        // an "airborne" expedition event, and default/negative state should not
+        // give Sol conversational hooks that pull her away from the current clue.
+        if (parts.Count > 0)
+        {
+            AppendValue(builder, "Player", string.Join(", ", parts));
+        }
+    }
+
+    private static void AppendLookTarget(
+        StringBuilder builder,
+        TelemetryInteractionState? interaction)
+    {
+        if (string.IsNullOrWhiteSpace(interaction?.LookTargetName))
+        {
+            return;
+        }
+
+        var distance = interaction.LookTargetDistance is null
+            ? ""
+            : $", {interaction.LookTargetDistance:F1}m away";
+        AppendValue(
+            builder,
+            "Looking at",
+            $"{interaction.LookTargetName} ({interaction.LookTargetType ?? "unknown"}){distance}");
+    }
+
+    private static void AppendShip(
+        StringBuilder builder,
+        TelemetryShipState? ship)
+    {
+        if (ship?.Available is not true)
+        {
+            return;
+        }
+
+        var parts = new List<string>();
+        if (ship.Destroyed is true)
+        {
+            parts.Add("destroyed");
+        }
+        else if (ship.Damaged is true)
+        {
+            parts.Add("damaged");
+        }
+
+        if (ship.HullBreached is true)
+        {
+            parts.Add("hull breached");
+        }
+        if (ship.ReactorCritical is true)
+        {
+            parts.Add("reactor critical");
+        }
+        if (ship.AutopilotActive is true)
+        {
+            parts.Add("autopilot active");
+        }
+        if (ship.LandingMode is true)
+        {
+            parts.Add("landing mode");
+        }
+        if (ship.DamagedComponents?.Count > 0)
+        {
+            parts.Add("damage: " + string.Join(", ", ship.DamagedComponents));
+        }
+
+        // The ship's distance, target/location, nominal status, oxygen, and fuel
+        // are deliberately excluded. They are noisy during on-foot DLC puzzle
+        // work and repeatedly pull the conversation away from the active clue.
+        // Only actionable ship state is useful enough to reach Sol.
+        if (parts.Count > 0)
+        {
+            AppendValue(builder, "Ship alert", string.Join("; ", parts));
+        }
+    }
+
+    private static string DescribeEvent(TelemetryEvent telemetryEvent)
+    {
+        var readableType = Humanize(telemetryEvent.Type);
+        if (telemetryEvent.Data.ValueKind != JsonValueKind.Object)
+        {
+            return readableType;
+        }
+
+        foreach (var name in new[]
+        {
+            "text",
+            "factId",
+            "location",
+            "target",
+            "item",
+            "tool",
+            "component",
+            "deathType",
+            "partner",
+            "area",
+            "dreamEntryArea",
+        })
+        {
+            if (telemetryEvent.Data.TryGetProperty(name, out var value)
+                && value.ValueKind is JsonValueKind.String)
+            {
+                return $"{readableType}: {value.GetString()}";
+            }
+        }
+
+        return readableType;
+    }
+
+    private static string Humanize(string value) =>
+        value.Replace('_', ' ').ToLowerInvariant();
+
+    private static string FormatDuration(double? seconds)
+    {
+        if (seconds is null)
+        {
+            return "unknown";
+        }
+
+        var value = TimeSpan.FromSeconds(Math.Max(0, seconds.Value));
+        return $"{(int)value.TotalMinutes:00}:{value.Seconds:00}";
+    }
+
+    private static void AppendValue(
+        StringBuilder builder,
+        string label,
+        string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            builder.Append(label).Append(": ").Append(value).AppendLine();
+        }
+    }
+}

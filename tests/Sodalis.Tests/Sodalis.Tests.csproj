@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Sodalis\Sodalis.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\outer-wilds-telemetry\src\OuterWildsTelemetry\State\TelemetryModels.cs"
+             Link="ModTelemetry\TelemetryModels.cs" />
+    <Compile Include="..\..\outer-wilds-telemetry\src\OuterWildsTelemetry\Events\EventDetector.cs"
+             Link="ModTelemetry\EventDetector.cs" />
+    <Compile Include="..\..\outer-wilds-telemetry\src\OuterWildsTelemetry\Events\IWorldEventTracker.cs"
+             Link="ModTelemetry\IWorldEventTracker.cs" />
+    <Compile Include="..\..\outer-wilds-telemetry\src\OuterWildsTelemetry\Events\MajorWorldEventTracker.cs"
+             Link="ModTelemetry\MajorWorldEventTracker.cs" />
+    <Compile Include="..\..\outer-wilds-telemetry\src\OuterWildsTelemetry\Trackers\StableLookTargetFilter.cs"
+             Link="ModTelemetry\StableLookTargetFilter.cs" />
+    <Compile Include="..\..\outer-wilds-telemetry\src\OuterWildsTelemetry\Trackers\ReadableNameNormalizer.cs"
+             Link="ModTelemetry\ReadableNameNormalizer.cs" />
+    <Compile Include="..\..\outer-wilds-telemetry\src\OuterWildsTelemetry\Trackers\InteractionSemantics.cs"
+             Link="ModTelemetry\InteractionSemantics.cs" />
+  </ItemGroup>
+</Project>

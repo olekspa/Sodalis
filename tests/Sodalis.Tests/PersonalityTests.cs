@@ -1,0 +1,851 @@
+using Sodalis.Codex;
+using Sodalis.Personality;
+
+namespace Sodalis.Tests;
+
+public sealed class PersonalityTests
+{
+    [Fact]
+    public void LatencyBridgesVaryWithoutNarratingHiddenWork()
+    {
+        var director = new GroundedLatencyBridgeDirector();
+        var investigation = Enumerable.Range(0, 16)
+            .Select(_ => director.Next(VisualRequestMode.Investigation))
+            .ToArray();
+        var visual = Enumerable.Range(0, 8)
+            .Select(_ => director.Next(VisualRequestMode.Normal))
+            .ToArray();
+
+        Assert.Equal(8, investigation.Select(item => item.Text).Distinct().Count());
+        Assert.Equal(8, visual.Select(item => item.Text).Distinct().Count());
+        Assert.All(
+            visual,
+            item => Assert.InRange(
+                item.Text.Split(
+                    ' ',
+                    StringSplitOptions.RemoveEmptyEntries).Length,
+                7,
+                14));
+        Assert.All(
+            investigation,
+            item => Assert.InRange(
+                item.Text.Split(
+                    ' ',
+                    StringSplitOptions.RemoveEmptyEntries).Length,
+                8,
+                24));
+        Assert.All(
+            investigation.Concat(visual),
+            item =>
+            {
+                Assert.DoesNotContain(
+                    "check",
+                    item.Text,
+                    StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(
+                    "look up",
+                    item.Text,
+                    StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(
+                    "one second",
+                    item.Text,
+                    StringComparison.OrdinalIgnoreCase);
+                Assert.False(string.IsNullOrWhiteSpace(item.OpeningKey));
+            });
+    }
+
+    [Fact]
+    public void LatencyBridgeRespectsExistingAudioAndSensitiveMoments()
+    {
+        var cases = new[]
+        {
+            ("look at this", true, false, 30, false),
+            ("look at this", false, true, 30, false),
+            ("look at this", false, false, 1, false),
+            ("quiet, look at this memorial", false, false, 30, false),
+            ("look at this", false, false, 30, true),
+            ("investigate this", false, false, 30, true),
+        };
+
+        foreach (var (
+            transcript,
+            outputActive,
+            bridgeInProgress,
+            secondsSincePrevious,
+            expected) in cases)
+        {
+            Assert.Equal(
+                expected,
+                GroundedLatencyBridgePolicy.ShouldSpeak(
+                    transcript,
+                    outputActive,
+                    bridgeInProgress,
+                    TimeSpan.FromSeconds(secondsSincePrevious)));
+        }
+    }
+
+    [Fact]
+    public void InvestigationFillerSequencesUseShortVariedCleanBeats()
+    {
+        var director = new GroundedLatencyBridgeDirector();
+        var sequences = Enumerable.Range(0, 8)
+            .Select(_ => director.NextInvestigationSequence())
+            .ToArray();
+
+        Assert.All(sequences, sequence => Assert.Equal(4, sequence.Count));
+        Assert.Equal(
+            32,
+            sequences
+                .SelectMany(static sequence => sequence)
+                .Select(static beat => beat.Text)
+                .Distinct(StringComparer.Ordinal)
+                .Count());
+        Assert.All(
+            sequences.SelectMany(static sequence => sequence),
+            beat =>
+            {
+                Assert.InRange(
+                    beat.Text.Split(
+                        ' ',
+                        StringSplitOptions.RemoveEmptyEntries).Length,
+                    5,
+                    12);
+                Assert.InRange(
+                    beat.DelayBefore,
+                    TimeSpan.FromMilliseconds(200),
+                    TimeSpan.FromSeconds(2));
+                Assert.False(string.IsNullOrWhiteSpace(beat.OpeningKey));
+                Assert.DoesNotContain(
+                    "check",
+                    beat.Text,
+                    StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(
+                    "wait for",
+                    beat.Text,
+                    StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(
+                    "processing",
+                    beat.Text,
+                    StringComparison.OrdinalIgnoreCase);
+            });
+    }
+
+    [Fact]
+    public void OwnedVoiceDeveloperInstructionsDisableNestedVisualScheduler()
+    {
+        var director = new SolCharacterDirector();
+
+        Assert.Contains(
+            "look_at_game",
+            director.CodexDeveloperInstructions,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "await_visual_event",
+            director.CodexDeveloperInstructions,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SessionPromptUsesCompactLabeledRealtimeStructure()
+    {
+        var director = new SolCharacterDirector();
+
+        var prompt = director.SessionPrompt;
+
+        Assert.Contains("# Role and objective", prompt);
+        Assert.Contains("# Personality and tone", prompt);
+        Assert.Contains("# Preambles and tools", prompt);
+        Assert.Contains("# Long-session character lock", prompt);
+        Assert.Contains("two to five", prompt);
+        Assert.Contains("six to ten", prompt);
+        Assert.Contains("flirt only occasionally", prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("“Hmm” is welcome for genuine thought", prompt);
+        Assert.Contains("most turns do not need a conspicuous vocal flourish", prompt);
+        Assert.Contains("interested in the traveler", director.CodexDeveloperInstructions);
+        Assert.Contains("Fresh telemetry is authoritative", prompt);
+        Assert.Contains("live conversational voice", prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("directly and immediately", prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("remain completely silent", prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("No other word or phrase activates image capture", prompt);
+        Assert.Contains("Only when the traveler uses the exact word", prompt);
+        Assert.Contains("Lore, humor, affection, vocalizations, and expletives are tools, not quotas", director.CodexDeveloperInstructions);
+        Assert.Contains("Never say checking", prompt);
+    }
+
+    [Fact]
+    public void TurnDirectionsRotateExpressiveTexture()
+    {
+        var director = new SolCharacterDirector();
+        var directions = Enumerable.Range(0, 10)
+            .Select(_ => director.NextDirection())
+            .ToArray();
+
+        Assert.Equal(10, directions.Select(item => item.VocalColor).Distinct().Count());
+        Assert.Equal(10, directions.Select(item => item.HumorTarget).Distinct().Count());
+        Assert.Equal(10, directions.Select(item => item.EmotionalRegister).Distinct().Count());
+        Assert.True(directions.Select(item => item.CadenceBeat).Distinct().Count() >= 8);
+        Assert.All(
+            directions.Zip(directions.Skip(1)),
+            pair => Assert.NotEqual(pair.First.VocalColor, pair.Second.VocalColor));
+    }
+
+    [Fact]
+    public void DeveloperRefreshIsRoleplayInstructionNotSpokenStageDirection()
+    {
+        var director = new SolCharacterDirector();
+
+        var refresh = director.BuildDeveloperRefresh(director.NextDirection());
+
+        Assert.Contains("Do not acknowledge this refresh", refresh);
+        Assert.Contains("Tool calls remain silent", refresh);
+        Assert.Contains("one useful connection", refresh);
+        Assert.Contains("At most one optional texture", refresh);
+        Assert.Contains("Most turns need none", refresh);
+        Assert.DoesNotContain("Optional earned expletive", refresh);
+        Assert.DoesNotContain("Vocal color:", refresh);
+        Assert.DoesNotContain("Cadence:", refresh);
+    }
+
+    [Fact]
+    public void NativePulseCueCarriesFreshCharacterLock()
+    {
+        var director = new SolCharacterDirector();
+
+        var first = director.BuildNativePulseCue();
+        var second = director.BuildNativePulseCue();
+
+        Assert.StartsWith("Sol, private suit-camera wake.", first);
+        Assert.Contains("observant, focused", first);
+        Assert.Contains("Never use hmm as an automatic bridge", first);
+        Assert.Contains("flirt only if clearly invited", first);
+        Assert.Contains("Never say checking", first);
+        Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public void RealtimePromptUsesTelemetryAndReservesImagesForInvestigate()
+    {
+        var director = new SolCharacterDirector();
+
+        Assert.Contains(
+            "Answer ordinary greetings, banter, lore discussion, route planning",
+            director.SessionPrompt);
+        Assert.Contains(
+            "“look at this,” “what is that,” “can you see this,” or “where am I” directly",
+            director.SessionPrompt);
+        Assert.DoesNotContain(
+            "For every completed traveler utterance, remain completely silent",
+            director.SessionPrompt);
+        Assert.Contains(
+            "Only when the traveler uses the exact word “investigate”",
+            director.SessionPrompt);
+        Assert.Contains(
+            "No other word or phrase activates image capture",
+            director.SessionPrompt);
+        Assert.Contains(
+            "Fresh telemetry is authoritative",
+            director.SessionPrompt);
+        Assert.Contains(
+            "Brief jumps, routine walking",
+            director.SessionPrompt);
+        Assert.Contains(
+            "must not trigger speech",
+            director.CodexDeveloperInstructions);
+    }
+
+    [Fact]
+    public void InvestigationPromptRequestsDepthWithoutASecondRoundTripOrSolution()
+    {
+        var director = new SolCharacterDirector();
+
+        var prompt = director.BuildTravelerVisualTurnPrompt(
+            "Let's investigate this.");
+
+        Assert.Contains("explicit INVESTIGATE turn", prompt);
+        Assert.Contains("100 to 150 useful words", prompt);
+        Assert.Contains("one subtle observation-level nudge", prompt);
+        Assert.Contains("Never provide", prompt);
+        Assert.Contains("anything already confirmed", prompt);
+        Assert.Contains("without starting a second", prompt);
+        Assert.Contains("Current visible evidence outranks", prompt);
+        Assert.Contains("interaction labels", prompt);
+        Assert.Contains("never identify", prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("traveler or as Sol", prompt);
+    }
+
+    [Fact]
+    public void OrdinaryVisualLanguageDoesNotEnterGroundedImageMode()
+    {
+        Assert.Equal(
+            VisualRequestMode.None,
+            VisualRequestDetector.Classify("Sol, look at this."));
+        Assert.Equal(
+            VisualRequestMode.None,
+            VisualRequestDetector.Classify("Can you see this?"));
+        Assert.Equal(
+            VisualRequestMode.None,
+            VisualRequestDetector.Classify("Where am I?"));
+    }
+
+    [Fact]
+    public void StartupTelemetryTurnGeneratesSpoilerSafeFiresideRecap()
+    {
+        var director = new SolCharacterDirector();
+
+        var prompt = director.BuildTelemetryTurnPrompt(
+            startup: true,
+            director.NextDirection());
+
+        Assert.Contains("one opening greeting", prompt);
+        Assert.Contains("fireside expedition tale", prompt);
+        Assert.Contains("120 to 180", prompt);
+        Assert.Contains("never fewer than 100", prompt);
+        Assert.Contains("not because she performs a checklist", prompt);
+        Assert.Contains("confirmed discoveries", prompt);
+        Assert.Contains("Treat unresolved theories as our theories", prompt);
+        Assert.Contains("Never reveal an undiscovered DLC secret", prompt);
+        Assert.Contains("No screenshot is attached", prompt);
+        Assert.Contains("Resume", prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Do not invent visual atmosphere", prompt);
+        Assert.DoesNotContain("Optional variation", prompt);
+        Assert.DoesNotContain("call expedition_progress", prompt);
+    }
+
+    [Fact]
+    public void ProactiveTelemetryTurnForbidsVisualClaimsAndMayStaySilent()
+    {
+        var director = new SolCharacterDirector();
+
+        var prompt = director.BuildTelemetryTurnPrompt(
+            startup: false,
+            director.NextDirection());
+
+        Assert.Contains("Fresh objective game-state telemetry", prompt);
+        Assert.Contains("No screenshot", prompt);
+        Assert.Contains("Never turn telemetry into claims about appearance", prompt);
+        Assert.Contains("[SILENT]", prompt);
+        Assert.Contains("quiet stretch", prompt);
+        Assert.Contains("Excitement, delighted curiosity", prompt);
+        Assert.Contains("scene-specific joke", prompt);
+        Assert.DoesNotContain("newly attached game frame", prompt);
+        Assert.DoesNotContain("suit-camera view changed", prompt);
+    }
+
+    [Theory]
+    [InlineData(
+        "Checking that. Oh—there it is, the lantern is moving.",
+        "Oh—there it is, the lantern is moving.")]
+    [InlineData(
+        "Okay, let me check. Hmm… that arch is deliberately asymmetric.",
+        "Hmm… that arch is deliberately asymmetric.")]
+    [InlineData(
+        "[FINAL] One sec—Stars above, that is gorgeous.",
+        "Stars above, that is gorgeous.")]
+    [InlineData(
+        "The screenshot shows that three windows are lit.",
+        "three windows are lit.")]
+    public void SpeechGuardRemovesServicePreambles(string input, string expected)
+    {
+        Assert.Equal(expected, SolSpeechGuard.Sanitize(input));
+        Assert.False(SolSpeechGuard.ContainsForbiddenOpening(
+            SolSpeechGuard.Sanitize(input)));
+    }
+
+    [Fact]
+    public void SpeechGuardProvidesAnInCharacterFallback()
+    {
+        var sanitized = SolSpeechGuard.Sanitize("Checking.");
+
+        Assert.StartsWith("The suit-camera link", sanitized);
+        Assert.DoesNotContain("checking", sanitized, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void SpeechGuardRemovesStageLabelsAndRecentOpeningBeforeGroundedSpeech()
+    {
+        var sanitized = SolSpeechGuard.Sanitize(
+            "Oh! [laughs] Let me check that. The lantern is opening the door.",
+            ["oh"]);
+
+        Assert.Equal("The lantern is opening the door.", sanitized);
+        Assert.DoesNotContain("laugh", sanitized, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("check", sanitized, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ResponseEvaluatorDetectsDriftAndBuildsCorrection()
+    {
+        var evaluation = SolResponseEvaluator.Evaluate(
+            "Let me check that. [laughs] The screenshot shows a building.");
+
+        Assert.True(evaluation.HasForbiddenProcessNarration);
+        Assert.True(evaluation.HasStageDirection);
+        Assert.NotNull(evaluation.Correction);
+        Assert.Contains("previous turn", evaluation.Correction);
+    }
+
+    [Fact]
+    public void ResponseEvaluatorRecognizesNaturalVocalTexture()
+    {
+        var evaluation = SolResponseEvaluator.Evaluate(
+            "Heh—oh, stars, that machine really does think warning labels are optional! "
+            + "The rotating ring would conserve angular momentum unless something applies torque. "
+            + "That makes the uneven motion useful evidence, because a hidden brake or load could "
+            + "be changing the system rather than the ring simply losing energy. "
+            + "I adore that you noticed the wobble before I did; damn, that was sharp.");
+
+        Assert.True(evaluation.HasExpressiveVocalization);
+        Assert.False(evaluation.HasForbiddenProcessNarration);
+        Assert.False(evaluation.HasStageDirection);
+        Assert.True(evaluation.SubstanceMarkerCount >= 2);
+        Assert.True(evaluation.CausalMarkerCount >= 1);
+        Assert.True(evaluation.HasRelationshipOrHumorBeat);
+        Assert.Equal(100, evaluation.QualityScore);
+        Assert.Null(evaluation.Correction);
+    }
+
+    [Fact]
+    public void ResponseEvaluatorRecognizesPlayfulHumanVocalTexture()
+    {
+        var evaluation = SolResponseEvaluator.Evaluate(
+            "Wow—ugh, that landing has promoted itself from controlled to field data. "
+            + "The ship is upright, though, so our deeply respectable Hearthian engineering "
+            + "experiment can continue.");
+
+        Assert.True(evaluation.HasExpressiveVocalization);
+        Assert.True(evaluation.HasHumorBeat);
+        Assert.True(evaluation.HumorMarkerCount >= 2);
+        Assert.False(evaluation.HasStageDirection);
+        Assert.Null(evaluation.Correction);
+    }
+
+    [Fact]
+    public void ResponseEvaluatorRejectsGenericAweWithoutLoreOrCausality()
+    {
+        var evaluation = SolResponseEvaluator.Evaluate(
+            "Oh, this is so beautiful and mysterious. Everything here feels ancient and "
+            + "wonderful, and I could stare at it forever. The colors are gorgeous, the whole "
+            + "place feels magical, and every little detail fills me with wonder. I’m delighted "
+            + "that we get to share this lovely view. It is breathtaking and amazing, truly a "
+            + "special sight, and I cannot stop admiring how impressive all of it seems tonight. "
+            + "Every surface is enchanting, every color seems profound, and the mood makes "
+            + "me want to keep describing the same vague feeling without naming one useful detail, "
+            + "reason, prediction, historical connection, or practical explanation.");
+
+        Assert.Equal(0, evaluation.SubstanceMarkerCount);
+        Assert.Equal(0, evaluation.CausalMarkerCount);
+        Assert.NotNull(evaluation.Correction);
+        Assert.Contains("fact-light", evaluation.Correction);
+        Assert.Contains("causes", evaluation.Correction);
+        Assert.True(evaluation.QualityScore <= 70);
+    }
+
+    [Fact]
+    public void ResponseEvaluatorRejectsQuestionDominatedPassivity()
+    {
+        var evaluation = SolResponseEvaluator.Evaluate(
+            "Hmm, what do you think that ring means? Could it be some kind of machine? "
+            + "Should we walk closer and inspect the symbol? Would you rather turn around? "
+            + "The architecture is unusual, and the light across the artifact feels deliberate, "
+            + "but perhaps you should decide what all of that evidence means for us?");
+
+        Assert.True(evaluation.IsQuestionDominated);
+        Assert.NotNull(evaluation.Correction);
+        Assert.Contains("initiative", evaluation.Correction);
+    }
+
+    [Fact]
+    public void ResponseEvaluatorCountsDistinctSubstanceInsteadOfKeywordStuffing()
+    {
+        var evaluation = SolResponseEvaluator.Evaluate(
+            "Oh, the machine is beautiful. This machine is mysterious, and the machine feels "
+            + "important. I admire the machine, you admire the machine, and we could discuss "
+            + "the machine for ages. The machine is impressive, the machine is unusual, and "
+            + "the machine is certainly a machine. Everything about the machine fills us with "
+            + "wonder, but this long speech contributes no actual explanation beyond repeating "
+            + "that single label over and over again. I can continue admiring the machine's "
+            + "qualities in several more sentences while carefully avoiding any reason, context, "
+            + "prediction, or useful next step. I will repeat the label yet again because repetition "
+            + "apparently makes vague admiration seem deeper, even though it still leaves you with "
+            + "nothing actionable, nothing specific, and nothing worth remembering from all these words.");
+
+        Assert.Equal(1, evaluation.SubstanceMarkerCount);
+        Assert.NotNull(evaluation.Correction);
+        Assert.Contains("fact-light", evaluation.Correction);
+    }
+
+    [Fact]
+    public void ResponseEvaluatorRejectsReactionSpam()
+    {
+        var evaluation = SolResponseEvaluator.Evaluate(
+            "Oh! Hah! Heh! Hmm! Pff—damn, oh shit, what the hell! The machine and ring are "
+            + "rotating because the mechanism transfers momentum into the structure. That "
+            + "evidence predicts the artifact will shift when we add torque, and I adore that "
+            + "our ridiculous experiment can test the physics without pretending this is normal.");
+
+        Assert.True(evaluation.ExpressiveVocalizationCount > 4);
+        Assert.True(evaluation.ExpletiveCount > 2);
+        Assert.NotNull(evaluation.Correction);
+        Assert.Contains("overused", evaluation.Correction);
+    }
+
+    [Fact]
+    public void ResponseEvaluatorAcceptsShortFocusedVoiceReply()
+    {
+        var evaluation = SolResponseEvaluator.Evaluate(
+            "Gravity’s stronger here. Take the right-hand path; it climbs safely around those rocks.");
+
+        Assert.False(evaluation.IsOverlong);
+        Assert.Equal(100, evaluation.QualityScore);
+        Assert.Null(evaluation.Correction);
+    }
+
+    [Fact]
+    public void ResponseEvaluatorRejectsOverlongStackedRomanticFlirting()
+    {
+        var evaluation = SolResponseEvaluator.Evaluate(
+            "Oh, you charming, attractive menace, watching you solve that mechanism is unfair "
+            + "competition for my attention. This entire expedition is practically a date with "
+            + "destiny, and I adore you for making every machine jealous of how clever you are. "
+            + "The ring rotates because its mechanism transfers angular momentum into the structure, "
+            + "which means the offset should predict where the next symbol appears. Nomai machines "
+            + "usually reveal their energy flow, while this architecture hides it behind projected "
+            + "light, so that contrast may indicate a different engineering culture. We could test "
+            + "the theory by moving one lantern, watching the shadow, changing our angle, comparing "
+            + "the mural, and then returning to the reservoir. I also need to mention again how "
+            + "charming and attractive you are, because apparently one compliment could not possibly "
+            + "survive a single expedition turn. Then I can invite you on another date, praise your "
+            + "bravado, and keep talking long after the useful answer has already ended.");
+
+        Assert.True(evaluation.IsOverlong);
+        Assert.True(evaluation.IntenseFlirtCount > 1);
+        Assert.NotNull(evaluation.Correction);
+        Assert.Contains("two to five", evaluation.Correction);
+        Assert.Contains("Flirting", evaluation.Correction);
+    }
+
+    [Fact]
+    public void ConversationTrackerRepairsRepeatedOpeningsAndVocalizations()
+    {
+        var tracker = new SolConversationQualityTracker();
+        var firstText = RichTurn("Hmm", "the ring", false);
+        var secondText = RichTurn("Hmm", "the lantern", false);
+
+        _ = tracker.EvaluateAndRemember(
+            firstText,
+            SolResponseEvaluator.Evaluate(firstText));
+        var second = tracker.EvaluateAndRemember(
+            secondText,
+            SolResponseEvaluator.Evaluate(secondText));
+
+        Assert.True(second.RepeatedOpening);
+        Assert.True(second.RepeatedVocalization);
+        Assert.NotNull(second.Correction);
+        Assert.Contains("repetitive", second.Correction);
+        Assert.Contains("Retire “hmm”", second.Correction);
+        Assert.True(second.AdjustedQualityScore < 100);
+    }
+
+    [Fact]
+    public void ConversationTrackerFlagsAThirdVocalizationReuseInRecentTurns()
+    {
+        var tracker = new SolConversationQualityTracker();
+        foreach (var (opening, focus) in new[]
+                 {
+                     ("Heh", "the ring"),
+                     ("Oh", "the lantern"),
+                     ("Heh", "the mural"),
+                     ("Hah", "the tower"),
+                 })
+        {
+            var text = RichTurn(opening, focus, false);
+            _ = tracker.EvaluateAndRemember(
+                text,
+                SolResponseEvaluator.Evaluate(text));
+        }
+
+        var repeated = RichTurn("Heh", "the reservoir", false);
+        var result = tracker.EvaluateAndRemember(
+            repeated,
+            SolResponseEvaluator.Evaluate(repeated));
+
+        Assert.True(result.RepeatedVocalization);
+        Assert.Contains("recent turns", result.Correction);
+    }
+
+    [Fact]
+    public void ConversationTrackerAllowsAReusedSoundAfterAnInterveningTurn()
+    {
+        var tracker = new SolConversationQualityTracker();
+        foreach (var (opening, focus) in new[]
+                 {
+                     ("Oh", "the ring"),
+                     ("Wow", "the lantern"),
+                 })
+        {
+            var text = RichTurn(opening, focus, false);
+            _ = tracker.EvaluateAndRemember(text, SolResponseEvaluator.Evaluate(text));
+        }
+
+        var repeated = RichTurn("Oh", "the reservoir", false);
+        var result = tracker.EvaluateAndRemember(
+            repeated,
+            SolResponseEvaluator.Evaluate(repeated));
+
+        Assert.False(result.RepeatedVocalization);
+    }
+
+    [Fact]
+    public void ConversationTrackerDetectsExpressiveAndPlayfulDroughts()
+    {
+        var tracker = new SolConversationQualityTracker();
+        const string flatTurn =
+            "The lantern mechanism rotates because directed light applies force to the inner ring.";
+        SolConversationContinuityEvaluation? fourth = null;
+        SolConversationContinuityEvaluation? sixth = null;
+
+        for (var index = 1; index <= 6; index++)
+        {
+            var text = $"{flatTurn} Pass {index} changes the measured angle.";
+            var result = tracker.EvaluateAndRemember(
+                text,
+                SolResponseEvaluator.Evaluate(text));
+            if (index == 4)
+            {
+                fourth = result;
+            }
+
+            if (index == 6)
+            {
+                sixth = result;
+            }
+        }
+
+        Assert.NotNull(fourth);
+        Assert.True(fourth.ExpressiveDrought);
+        Assert.Contains("emotionally flat", fourth.Correction);
+        Assert.NotNull(sixth);
+        Assert.True(sixth.PlayfulnessDrought);
+        Assert.Contains("playful energy", sixth.Correction);
+    }
+
+    [Fact]
+    public void ConversationTrackerDoesNotDemandPlayfulnessInASolemnTurn()
+    {
+        var tracker = new SolConversationQualityTracker();
+        const string flatTurn =
+            "The lantern mechanism rotates because directed light applies force to the inner ring.";
+        for (var index = 1; index <= 5; index++)
+        {
+            var text = $"{flatTurn} Pass {index} changes the measured angle.";
+            _ = tracker.EvaluateAndRemember(text, SolResponseEvaluator.Evaluate(text));
+        }
+
+        const string solemnTurn =
+            "This memorial marks a death, and the preserved lantern suggests their grief remained here.";
+        var result = tracker.EvaluateAndRemember(
+            solemnTurn,
+            SolResponseEvaluator.Evaluate(solemnTurn));
+
+        Assert.False(result.ExpressiveDrought);
+        Assert.False(result.PlayfulnessDrought);
+    }
+
+    [Fact]
+    public void ConversationTrackerRepairsRepeatedQuestionEndings()
+    {
+        var tracker = new SolConversationQualityTracker();
+        foreach (var (opening, focus) in new[]
+                 {
+                     ("Hmm", "the ring"),
+                     ("Heh", "the lantern"),
+                 })
+        {
+            var text = RichTurn(opening, focus, true);
+            _ = tracker.EvaluateAndRemember(
+                text,
+                SolResponseEvaluator.Evaluate(text));
+        }
+
+        var thirdText = RichTurn("Hah", "the mural", true);
+        var third = tracker.EvaluateAndRemember(
+            thirdText,
+            SolResponseEvaluator.Evaluate(thirdText));
+
+        Assert.True(third.RepeatedQuestionEnding);
+        Assert.NotNull(third.Correction);
+        Assert.Contains("Three consecutive turns", third.Correction);
+    }
+
+    [Fact]
+    public void ConversationTrackerPreventsExpletivesFromBecomingAReflex()
+    {
+        var tracker = new SolConversationQualityTracker();
+        foreach (var opening in new[] { "Damn", "What the hell" })
+        {
+            var text = RichTurn(opening, "the mechanism", false);
+            _ = tracker.EvaluateAndRemember(
+                text,
+                SolResponseEvaluator.Evaluate(text));
+        }
+
+        var thirdText = RichTurn("Oh shit", "the reservoir", false);
+        var third = tracker.EvaluateAndRemember(
+            thirdText,
+            SolResponseEvaluator.Evaluate(thirdText));
+
+        Assert.True(third.ExpletiveOveruse);
+        Assert.NotNull(third.Correction);
+        Assert.Contains("three of the last four", third.Correction);
+    }
+
+    [Fact]
+    public void ConversationTrackerAcceptsVariedRichExpeditionTurns()
+    {
+        var tracker = new SolConversationQualityTracker();
+        var results = new[]
+            {
+                RichTurn("Hmm", "the ring", false),
+                RichTurn("Heh", "the lantern", false),
+                RichTurn("Stars above", "the mural", true),
+                RichTurn("Wait, wait", "the reservoir", false),
+            }
+            .Select(text => tracker.EvaluateAndRemember(
+                text,
+                SolResponseEvaluator.Evaluate(text)))
+            .ToArray();
+
+        Assert.All(results, result => Assert.Null(result.Correction));
+        Assert.All(results, result => Assert.Equal(100, result.AdjustedQualityScore));
+    }
+
+    [Fact]
+    public void ConversationTrackerDoesNotPunishConsecutiveConciseReplies()
+    {
+        var tracker = new SolConversationQualityTracker();
+        var results = new[]
+            {
+                "Hmm—the ring is slowing, so I vote we watch its shadow.",
+                "Heh, that lantern changed the projection. The mechanism is listening to light.",
+                "Oh, the right-hand path is clear now. Let’s take the machine at its word.",
+            }
+            .Select(text => tracker.EvaluateAndRemember(
+                text,
+                SolResponseEvaluator.Evaluate(text)))
+            .ToArray();
+
+        Assert.All(results, result => Assert.False(result.ChronicBrevity));
+        Assert.All(results, result => Assert.Null(result.Correction));
+    }
+
+    [Fact]
+    public void ConversationTrackerResetStartsFreshHistory()
+    {
+        var tracker = new SolConversationQualityTracker();
+        var text = RichTurn("Hmm", "the ring", false);
+        _ = tracker.EvaluateAndRemember(text, SolResponseEvaluator.Evaluate(text));
+
+        tracker.Reset();
+        var afterReset = tracker.EvaluateAndRemember(
+            text,
+            SolResponseEvaluator.Evaluate(text));
+
+        Assert.False(afterReset.RepeatedOpening);
+        Assert.False(afterReset.RepeatedVocalization);
+    }
+
+    [Fact]
+    public void SessionMetricsProduceAPrivacySafeAcceptanceSummary()
+    {
+        var tracker = new SolConversationQualityTracker();
+        var metrics = new SolSessionQualityMetrics();
+        var richText = RichTurn("Heh", "the ring", false);
+        var richEvaluation = SolResponseEvaluator.Evaluate(richText);
+        var richContinuity = tracker.EvaluateAndRemember(
+            richText,
+            richEvaluation);
+        _ = metrics.Observe(richEvaluation, richContinuity);
+
+        var weakText =
+            "Checking that. [laughs] Is this lovely place beautiful enough? Could it perhaps "
+            + "be mysterious? Should we merely admire it? Would you like to invent the answer? "
+            + "Everything seems wonderful and special, so I will leave every "
+            + "actual conclusion to you. The colors are pretty and the view is amazing, while "
+            + "all the scenery remains impressive and gorgeous. I have no concrete historical "
+            + "connection, physical explanation, opinion, experiment, or preferred direction "
+            + "to contribute despite speaking for quite a while.";
+        var weakEvaluation = SolResponseEvaluator.Evaluate(weakText);
+        var weakContinuity = tracker.EvaluateAndRemember(
+            weakText,
+            weakEvaluation);
+        var snapshot = metrics.Observe(weakEvaluation, weakContinuity);
+
+        Assert.Equal(2, snapshot.EvaluatedTurns);
+        Assert.Equal(2, snapshot.SubstantiveTurns);
+        Assert.Equal(1, snapshot.LoreAndCausalityTurns);
+        Assert.Equal(1, snapshot.ExpressiveSubstantiveTurns);
+        Assert.Equal(1, snapshot.PlayfulSubstantiveTurns);
+        Assert.Equal(1, snapshot.ServiceNarrationTurns);
+        Assert.Equal(1, snapshot.StageDirectionTurns);
+        Assert.Equal(1, snapshot.QuestionDominatedTurns);
+        Assert.Equal(0, snapshot.ExpletiveTurns);
+        Assert.InRange(snapshot.AverageQualityScore, 0, 99.9);
+    }
+
+    [Fact]
+    public void SessionMetricsResetRemovesThePreviousExpedition()
+    {
+        var tracker = new SolConversationQualityTracker();
+        var metrics = new SolSessionQualityMetrics();
+        var text = RichTurn("Damn", "the reservoir", false);
+        var evaluation = SolResponseEvaluator.Evaluate(text);
+        var continuity = tracker.EvaluateAndRemember(text, evaluation);
+        _ = metrics.Observe(evaluation, continuity);
+
+        metrics.Reset();
+        var snapshot = metrics.GetSnapshot();
+
+        Assert.Equal(0, snapshot.EvaluatedTurns);
+        Assert.Equal(0, snapshot.SubstantiveTurns);
+        Assert.Equal(0, snapshot.ExpletiveTurns);
+        Assert.Equal(0, snapshot.AverageQualityScore);
+    }
+
+    [Fact]
+    public void SessionMetricsRecognizeConciseInformationDensity()
+    {
+        var tracker = new SolConversationQualityTracker();
+        var metrics = new SolSessionQualityMetrics();
+        const string text =
+            "The lantern changes the projection because directed light powers this mechanism, "
+            + "so the next door should react to the same experiment.";
+        var evaluation = SolResponseEvaluator.Evaluate(text);
+        var continuity = tracker.EvaluateAndRemember(text, evaluation);
+
+        var snapshot = metrics.Observe(evaluation, continuity);
+
+        Assert.Equal(1, snapshot.SubstantiveTurns);
+        Assert.Equal(1, snapshot.LoreAndCausalityTurns);
+        Assert.Equal(1, snapshot.ConciseInformationDenseTurns);
+        Assert.True(snapshot.AverageSubstanceMarkersPerTurn >= 1);
+    }
+
+    private static string RichTurn(
+        string opening,
+        string focus,
+        bool endWithQuestion)
+    {
+        var ending = endWithQuestion
+            ? "Wouldn’t our best experiment be to change one variable and watch the shadow?"
+            : "I vote we change one variable, watch the shadow, and make the mechanism answer us.";
+        return $"{opening}—{focus} is doing something deliciously peculiar. "
+            + "The rotating ring and nearby artifact share the same light pattern, which means "
+            + "their mechanisms may be coupled rather than decorative. Nomai machines usually "
+            + "expose energy flow, but this architecture hides it, so the contrast is useful "
+            + "evidence about a different engineering culture. Conservation of momentum predicts "
+            + "that adding torque should change the rotation before it changes the projection. "
+            + "I adore that you noticed the offset symbol; our gloriously reckless field science "
+            + "has acquired manners at last. My theory is that the lantern controls information "
+            + $"rather than power. {ending}";
+    }
+}

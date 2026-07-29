@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "sodalis": {
+      "title": "Sodalis Outer Wilds companion",
+      "description": "Local Outer Wilds telemetry, owned Voice, investigation-only vision, and per-profile continuity.",
+      "command": "powershell.exe",
+      "args": [
+        "-NoLogo",
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${pluginDir}/scripts/launch-mcp.ps1"
+      ]
+    }
+  }
+}

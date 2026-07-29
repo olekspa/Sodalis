@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ow-mods/owml/refs/heads/master/schemas/manifest_schema.json",
+  "filename": "OuterWildsTelemetry.dll",
+  "author": "Sodalis",
+  "name": "Outer Wilds Telemetry for Sodalis",
+  "uniqueName": "Sodalis.OuterWildsTelemetry",
+  "version": "0.2.0",
+  "owmlVersion": "2.16.2",
+  "dependencies": [],
+  "pathsToPreserve": [
+    "config.json"
+  ]
+}

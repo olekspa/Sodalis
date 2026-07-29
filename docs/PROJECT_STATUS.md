@@ -1,0 +1,302 @@
+# Sodalis project guide and status
+
+## July 28 telemetry-first awareness and investigate-only vision
+
+Owned Voice now uses fresh OWML telemetry for startup context, every traveler
+speech onset, important game events, and quiet-floor-aware proactive turns.
+Each startup and speech-onset update also carries a bounded private DLC guidance
+packet: recent confirmed progress, open investigation threads, up to four deep
+current-location lore/walkthrough/secret excerpts, and one additional
+objective-selected excerpt. Location packets are cached in memory and duplicate
+packets are suppressed for five minutes. Sol uses canonical solutions privately,
+then asks a specific theory question or offers one spoiler-safe observation or
+experiment that advances the active puzzle.
+Startup and heartbeat turns contain no `localImage`. Phrases such as “look at
+this,” “can you see this?”, “what is that?”, “where am I?”, target questions,
+and feed questions remain immediate realtime turns and use telemetry plus shared
+context. Only an utterance containing the exact word `investigate` captures one
+fresh high-detail screenshot and enters the grounded image path.
+
+`investigate` is now the sole visual-analysis command and has provisional as
+well as final priority. Incremental ASR fragments such as `inves…` reserve the
+investigation floor early, mute/suppress competing realtime output, and preempt
+automatic turns. The accepted long-form turn combines the frozen screenshot,
+capture-aligned telemetry, recent conversation, confirmed progress, open
+threads, focused DLC lore/wiki/walkthrough excerpts, and the complete private
+corpus. Realtime is explicitly forbidden from acknowledging the command or
+complaining about visual access; only the grounded answer is spoken.
+
+When telemetry is enabled, the tray does not start the passive screenshot
+watcher, global visual hotkey, or native VB-CABLE screenshot pulse. The existing
+15–30 second heartbeat cadence and conversational-floor arbitration now drive
+telemetry-only proactive reactions; Sol may remain silent when current state is
+stale, unchanged, or too low-value to justify airtime.
+
+## July 27 objective telemetry path
+
+Implemented a local read-only OWML mod and companion client. Snapshot coverage
+includes scene, loop, the full active sector path, district-level Stranger and
+dream-region anchors, exact dream-entry district, player, ship, tools, probe,
+signals, dialogue, and a debounced center look target. District estimates are
+explicitly labeled approximate. Important changes and discoveries are bounded
+events. Realtime receives fresh state at startup, traveler speech onset, and
+important transitions; grounded visual turns receive the same context. A
+three-second freshness gate prevents stale state claims.
+
+The raw protocol still carries ship state for diagnostics, but routine
+model-facing context omits ship distance, destination/location, nominal status,
+oxygen, and fuel. Only actionable alerts such as damage, hull breach, reactor
+critical, active autopilot, or landing mode reach Sol.
+
+Outer Wilds Mod Manager 0.15.7 and current OWML 2.16.2 remain installed. The
+local game reports `1.1.10.47`, so Sodalis uses a separate official OWML 2.1.0
+loader whose manifest supports that exact version. The mod deploys as
+`Sodalis.OuterWildsTelemetry`, validates without dependency or conflict errors,
+and expedition launch prefers the compatible OWML path.
+
+Title-screen and core Solar System live acceptance now pass. The loader
+initializes without errors; atomic JSON advances at roughly 4 Hz; repeated
+WebSocket reconnects work; and the published companion formats the stream
+through its real client. Live loop/player/ship/tool/location state, Timber
+Hearth-to-Attlerock travel, suit and ship/cockpit transitions, Slate dialogue,
+stable targets, interaction prompts, signalscope, and scout launch/photo/recall
+were verified. Destructive, rare, discovery, and DLC-specific scenarios remain
+listed separately in `outer-wilds-telemetry-installation.md`.
+
+## Project idea
+
+Sodalis is a local Windows companion for exploring **Outer Wilds** with Sol, an original female Hearthian xenoscientist. The intended experience is not a passive game guide. Sol should feel like an equal expedition partner who can hear the traveler, see the current game view, remember what they discovered together, form opinions and theories, volunteer relevant lore and physics, joke, laugh, react emotionally, use occasional clever flirtation, and initiate conversation during quiet exploration.
+
+The project deliberately uses the existing Codex desktop login and Voice capability. It does not require an OpenAI API key or a separately billed Realtime API application.
+
+## Experience requirements
+
+- Capture a visible borderless Outer Wilds window without the yellow Windows capture border.
+- Preserve useful 4K visual detail while performing scene analysis cheaply.
+- Supply fresh visual evidence on demand and at a randomized proactive cadence.
+- Never interrupt the traveler or Sol while either is speaking.
+- Create real proactive spoken turns instead of requiring the traveler to say “look” repeatedly.
+- Keep Sol unmistakably in character throughout long sessions.
+- Make Sol active, concise unless depth is invited, lore-aware, scientifically explanatory, funny, cute through capable enthusiasm, warm, occasionally and cleverly flirty, and excited by discoveries without monopolizing the radio.
+- Use varied natural vocalizations, laughter, interruptions, thinking sounds, and occasional earned mild expletives without reading stage directions.
+- Avoid “checking,” “let me check,” “one sec,” service narration, generic scenery filler, and passive question-only replies.
+- Protect major future Echoes of the Eye revelations without making ordinary reasoning stiff or evasive.
+- Persist confirmed discoveries, theories, experiments, next steps, running jokes, and traveler preferences across tasks.
+- Keep screenshots and microphone audio private and local except when explicitly supplied to Codex as current context.
+- Never register Windows-login autostart.
+
+## Implemented architecture
+
+### Capture
+
+- `Sodalis.exe tray` locates the Outer Wilds window.
+- The default `desktop` backend uses border-free visible-desktop BitBlt cropped to the game rectangle.
+- Analysis samples one downscaled frame every five seconds.
+- Selected JPEGs use a configurable long edge, currently 2048 pixels by default; fine-evidence requests still use high multimodal detail.
+- Stability, black-frame, duplicate, motion, baseline, and cooldown checks reduce useless frames.
+- The ring buffer defaults to eight images with automatic expiry.
+
+### Voice path A: Sodalis-owned Voice
+
+This is the preferred proactive path.
+
+- Sodalis launches the installed Codex app-server using the existing Codex login.
+- A repository-rooted V3 realtime Voice task starts over a hidden WebView2 WebRTC transport.
+- Physical microphone PCM is injected into the owned WebRTC input track; this avoids unsupported V3 `input_audio.append` events.
+- A fresh game image enters an ordinary Codex turn as `localImage`.
+- Ordinary greetings, banter, lore conversation, and nonvisual questions are answered directly by realtime Voice.
+- Explicit visual requests and meaningful proactive scene changes enter a Codex `localImage` turn; its sanitized response is delivered with `thread/realtime/appendSpeech`.
+- On a 20–45 second opportunity, after a stable-silence guard, Sodalis captures a frame and skips the Codex turn entirely when scene-change confidence is low.
+- Microphone and playback activity reset the timer continuously.
+- No API key or separate API billing is used.
+
+### Voice path B: stock Codex Voice compatibility
+
+- VB-CABLE relays the configured physical microphone into `CABLE Output`.
+- Launching the tray manually or through `start_visual_companion` starts the pulse relay automatically; Windows itself never launches Sodalis.
+- On a 4–9 second deadline, after a 1.5-second stable-silence guard, Sodalis captures a fresh frame and mixes a private wake cue into the virtual microphone.
+- The plugin recognizes the cue, silently calls `look_at_game`, and treats the image as permission for a proactive Sol turn.
+- The cue rotates Sol’s requested vocal texture and repeats the compact personality lock.
+- This path preserves the native Voice overlay but is less deterministic because the desktop-owned Voice session exposes no supported external text-append handle.
+
+### Personality enforcement
+
+The personality system intentionally uses several small layers:
+
+- `AGENTS.md`: durable complete expedition contract.
+- Personal plugin skill: explicit activation and portable stock-Voice behavior.
+- Realtime session prompt: compact labeled role, personality, verbosity, preamble, tool, long-context, and evidence rules.
+- Codex thread configuration: generic personality disabled, high verbosity, durable developer instructions, and a 64 KB project-document allowance.
+- V3 initial developer item: fresh character lock at session start.
+- Per-utterance developer refresh: appended after every completed Sol response without creating a new spoken turn.
+- Variation director: rotates natural vocal color, joke target, relationship beat, and optional earned expletive.
+- Adaptive evaluator: scores completed transcripts for service drift, expressive texture, world/physics substance, causality, social presence, passivity, and excess, then corrects the next turn.
+- Cross-turn quality tracker: retains only six compact fingerprints and detects repeated openings, vocal tics, habitual question endings, chronic brevity, and reflexive expletives.
+- Session acceptance metrics: aggregates quality, lore-plus-causality, expressive texture, social presence, service narration, stage directions, question dominance, and expletive-turn frequency without retaining complete response transcripts.
+- Speech guard: strips known process filler from Codex-generated visual responses before speech.
+
+### Lore and continuity
+
+- `consult_expedition_notes` retrieves only the relevant portion of the supplied lore corpus.
+- `expedition-progress.json` stores confirmed discoveries and traveler preferences.
+- `expedition-journal.jsonl` stores meaningful theories, questions, experiments, routes, jokes, emotional moments, and session recaps.
+- `expedition_progress` combines both stores into a bounded startup briefing.
+
+## Current capability status
+
+| Capability | Status | Current evidence |
+|---|---|---|
+| Border-free visible game capture | Implemented | Desktop backend initializes without Windows Graphics Capture; native capture tests pass. |
+| Configurable frame retention | Implemented | Current default is a 2048-pixel long edge; delivered frames receive separate bounded diagnostic retention. |
+| On-demand visual MCP tool | Implemented and live-tested | Stock Voice successfully called `look_at_game` during gameplay. |
+| Local scene-change and heartbeat selection | Implemented | Capture logs show baseline, scene-change, explicit, and heartbeat frames. |
+| Stock Voice autonomous new turn | Compatibility workaround | VB-CABLE wake cue passes the device smoke test; native Voice still owns the actual turn lifecycle. |
+| Owned Voice autonomous visual turn | Implemented and transport-tested | Release smoke test completed image → Codex response → realtime speech with existing login. |
+| Quiet-floor interruption prevention | Implemented | Both bridges monitor traveler input and Sol output before starting a timer-driven turn. |
+| Persistent expedition memory | Implemented | Snapshot and append-only journal stores have automated coverage. |
+| Long-session character refresh | Implemented | V3 developer initial item plus per-completed-utterance developer refresh. |
+| Expressive reaction variation | Implemented | Deterministic rotation with automated uniqueness checks. |
+| Adaptive drift correction | Implemented | Single-turn evaluator plus six-turn continuity tracker have automated tests and tray telemetry. |
+| Guaranteed perfect roleplay | Not claimable | Model speech remains probabilistic; live multi-turn acceptance testing is required. |
+| Direct external text injection into stock Voice | Unsupported | Installed desktop protocol exposes appendText only on its private app-server connection. |
+| Windows-login autostart | Intentionally absent | No Startup entry, Run key, service, or scheduled task is created. |
+
+### Current live-test boundary
+
+The published release has passed the full automated suite and the VB-CABLE device smoke test. Owned Voice has completed live image → Codex response → realtime speech sessions with the existing Codex login. The July 27 beta established that capture is now game-process-correct, but also exposed unacceptable 10–19 second ordinary-response latency and overlapping proactive commentary. The hybrid realtime repair below still requires a fresh gameplay acceptance run.
+
+### July 27 capture and latency repair
+
+A live owned-Voice session exposed two concrete regressions: a Brave tab whose title contained "Outer Wilds" could outrank the actual game process, and grounded turns could obey the repository's `await_visual_event` rule on top of the owned runtime's native scheduler. The release now requires the configured `OuterWilds` process, validates it again before capture, forbids nested owned-Voice waits, interrupts automatic turns for traveler speech, and retains only the newest pending transcript.
+
+The repaired release passes automated tests and formatting verification and is published to the canonical artifact path. It still requires a fresh live gameplay acceptance run, including an open browser tab whose title contains "Outer Wilds."
+
+### July 27 realtime conversation repair
+
+The second beta showed that every traveler utterance—including “Sol” and “talk to me”—was being routed through a full lore-capable Codex turn before Voice could speak. Logged waits reached roughly 10–19 seconds, while automatic visual turns continued every few seconds and could crowd the conversational floor.
+
+The owned runtime now keeps ordinary conversation in realtime Voice, sends only explicit visual requests through the grounded image path, discards low-confidence proactive scenes, and spaces visual opportunities to 20–45 seconds. The first repair preempted automatic generation at microphone activity onset; the later cadence repair below replaces that overly sensitive behavior. The owned thread also disables the inherited legacy notify command and uses low response verbosity.
+
+### July 27 session-quality and scheduling repair
+
+The 04:39 acceptance session reached 98.6/100 across 95 evaluated turns and confirmed that isolated grounded vision, duplicate-handoff suppression, and traveler-speech preemption work. It also showed that 14 of 19 started proactive generations were canceled during active dialogue, explicit visual turns averaged about 7.3 seconds, and concise replies were invisible to the old 55-word substance metric.
+
+The runtime now expands its quiet floor from 1.5 to 3 seconds after three traveler utterances within 45 seconds, while preserving the faster floor during quiet exploration. Ambient images use low detail and fine-evidence requests select high detail. Repeated grounding context is bounded to four compact radio entries. Grounded speech is sanitized before delivery for service narration, performance labels, and recent vocal openings. Concise information density is measured directly.
+
+Every stopped owned-Voice session now writes a transcript-free aggregate JSON summary, and only visual frames actually handed to Voice receive a separate 32-frame/six-hour diagnostic retention window. Workspace MCP configuration explicitly enables `start_expedition` and `stop_expedition`, closing the gap between server advertisement and Codex tool discovery.
+
+### July 27 visual latency, HUD-focus, and delivery repair
+
+The 11:00 beta produced 14 explicit visual turns averaging 14.6 seconds, with a 13.4-second median and 20.0-second p95. Capture itself normally took under 0.6 seconds; grounded generation was the dominant delay. Nine of 27 proactive generations were canceled, and the realtime transcript showed short traveler sounds cutting across appended grounded speech and provoking repeated fragments.
+
+The grounded visual thread now uses configurable `gpt-5.6-luna`, an 8 KB project-document allowance, low image detail unless fine evidence is requested, and explicit visual prompts capped near 40 words. A published-artifact image-to-speech smoke test completed about 4.4 seconds after WebRTC connection; live gameplay remains the acceptance benchmark.
+
+Frames are center-cropped to 56% width and 78% height before both scene fingerprinting and model delivery, removing most suit HUD and controller hints. Automatic turns ignore raw microphone peaks and one- or two-word transcripts, gain a speaking commitment after five seconds of preparation, and always keep a response that is already ready. During grounded playback, microphone audio is buffered until 1.2 seconds of sustained traveler speech, preserving deliberate barge-in while rejecting noise and short acknowledgments.
+
+## How to build
+
+```powershell
+Set-Location <cloned-Sodalis-repository>
+.\scripts\build.ps1
+```
+
+The self-contained release is written to:
+
+```text
+<repository>\artifacts\sodalis\Sodalis.exe
+```
+
+Run all verification:
+
+```powershell
+.\scripts\verify.ps1
+```
+
+## How to run the preferred expedition
+
+1. In an ordinary Codex text task with the refreshed Sodalis plugin, ask **“Start our Sodalis expedition.”** The `start_expedition` tool starts the tray, launches or restores Outer Wilds, foregrounds the game, and starts owned Voice.
+2. The manual equivalent is to start `Sodalis Companion`, right-click its tray icon, and select **Start Sodalis-owned Voice**. A minimized game is restored automatically, and a missing game is launched from the configured executable or Steam URI.
+3. Confirm Sol reacts to the initial frame.
+4. After Sol finishes, remain quiet through the next 20–45 second opportunity plus the 1.5-second quiet-exploration guard and confirm a fresh visual turn begins.
+5. Speak during the waiting period and confirm the visual turn is postponed.
+6. Select **Visual status** to inspect character refresh count, last spoken size, the 0–100 personality-quality score, opening key, repetition repairs, and the latest adaptive correction.
+7. Use **Push visual turn to owned Voice now** for an immediate controlled test.
+8. Select **Stop Sodalis-owned Voice** when the expedition ends.
+
+## How to run stock Voice compatibility
+
+1. Install or refresh the personal `sodalis` plugin.
+2. Restart Codex and begin a new empty task in Voice mode before typing another message.
+3. Select `CABLE Output (VB-Audio Virtual Cable)` as the Voice microphone.
+4. Invoke `$sodalis-expedition`.
+5. Start the tray. The native Voice pulse starts with this explicit app launch; use the tray menu only if you previously stopped it.
+6. Launch Outer Wilds in borderless mode.
+7. Confirm manual phrases such as “look at this” work.
+8. Remain quiet for 4–9 seconds plus the 1.5-second stable-silence guard and verify the private wake cue creates a new visual response.
+
+Do not run both Voice bridges simultaneously.
+
+## Runtime data and logs
+
+```text
+%LOCALAPPDATA%\Sodalis\
+  frames\
+  delivered-frames\
+  logs\
+  session-summaries\
+  expedition-progress.json
+  expedition-journal.jsonl
+  webview2\
+```
+
+Useful logs:
+
+- `tray-YYYYMMDD.log`
+- `native-pulse-smoke-YYYYMMDD.log`
+- `appserver-visual-smoke-YYYYMMDD.log`
+
+Microphone PCM remains in memory and is never written to disk.
+
+Complete Voice transcripts are not persisted. During an owned-Voice session the app retains aggregate quality counters and six compact in-memory turn fingerprints. Stopping Voice writes only aggregate session diagnostics; no response body or traveler utterance is included. A short normalized opening key may appear in tray diagnostics or a repair log when Sol repeats it; the response body is not stored.
+
+## Known limitations
+
+- Desktop BitBlt requires the game to remain visible and unobscured; minimized capture is unavailable.
+- The app-server realtime surface is experimental and may change between Codex desktop releases.
+- A stock Voice task cannot be externally driven through its private app-server connection. The VB-CABLE cue is an acoustic compatibility bridge, not a direct session API.
+- A generated reply may still occasionally violate style. The owned route can detect, sanitize, and correct several failure classes, but it cannot guarantee every probabilistic utterance.
+- The personality evaluator uses explainable text heuristics. It can detect the presence of world/physics substance and causal reasoning, but it cannot prove that lore is factually correct or that a joke genuinely fits the visible scene.
+- Full confidence requires a measured live expedition covering at least twenty proactive turns, interruptions, quiet travel, danger, solemn scenes, tool failures, and a long-session drift test.
+
+## Next validation gates
+
+1. Complete a twenty-turn owned Voice expedition with Outer Wilds running.
+2. Require zero visual turns that begin while either speaker is active.
+3. Require zero spoken “checking” or service-assistant preambles from Codex-generated visual turns.
+4. Inspect tray telemetry and logs for every adaptive personality correction.
+5. Confirm at least eight of ten information-bearing turns contain specific lore or physics and a causal or predictive connection.
+6. Confirm vocal openings, laughter, joke targets, and affectionate beats do not repeat mechanically.
+7. Test at least one solemn scene to confirm the high-energy rules yield to grief or awe appropriately.
+8. Run a forty-five-minute session to measure personality drift and memory continuity.
+
+For a measured twenty-turn acceptance run, use these initial targets:
+
+- at least twenty evaluated assistant turns;
+- average personality quality of at least 85/100;
+- zero service-narration and spoken-stage-direction turns;
+- lore plus causality in at least 80% of information-bearing turns;
+- expressive texture in at least 70% of information-bearing turns;
+- a social, humorous, affectionate, or shared-expedition beat in at least 75% of information-bearing turns;
+- no more than two question-dominated turns;
+- expletives present but below 40% of turns, with solemn scenes allowed to lower the rate naturally.
+
+Open **Visual status** during the session for a snapshot. Stopping owned Voice writes the aggregate summary to the tray log without writing the transcript.
+
+## Source guidance behind the design
+
+OpenAI’s Codex guidance recommends `AGENTS.md` for durable repository context, skills for reusable workflows, and concise practical instructions instead of an ever-growing undifferentiated prompt. Current Realtime prompting guidance recommends short labeled sections, precise trigger/action/exception rules, explicit preamble behavior, and long-session state handling. Sodalis applies those principles while retaining the complete field manual as progressive reference material.
+
+- [Codex manual](https://developers.openai.com/codex/codex-manual.md)
+- [Using realtime models](https://developers.openai.com/api/docs/guides/realtime-models-prompting)
+- [Realtime conversations](https://developers.openai.com/api/docs/guides/realtime-conversations)
+- [Codex app-server protocol](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md)

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ow-mods/owml/master/schemas/config_schema.json",
+  "enabled": true,
+  "settings": {
+    "Snapshot Rate Hz": 4,
+    "WebSocket Enabled": true,
+    "WebSocket Port": 27831,
+    "File Output Enabled": false,
+    "Include World Position": true,
+    "Include Relative Position": true,
+    "Track Look Target": true,
+    "Look Target Stable Milliseconds": 350,
+    "Track Nomai Text": true,
+    "Track Dialogue Text": true,
+    "Track Ship Log": true,
+    "Track Probe": true,
+    "Track Signals": true,
+    "Track Dream World": true,
+    "Debug Logging": false,
+    "Include Raw Object Names": false
+  }
+}

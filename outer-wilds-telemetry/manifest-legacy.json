@@ -1,0 +1,9 @@
+{
+  "filename": "OuterWildsTelemetry.dll",
+  "author": "Sodalis",
+  "name": "Outer Wilds Telemetry for Sodalis",
+  "uniqueName": "Sodalis.OuterWildsTelemetry",
+  "version": "0.2.0",
+  "owmlVersion": "2.1.0",
+  "dependencies": []
+}

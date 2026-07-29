@@ -1,0 +1,279 @@
+using Sodalis.Lore;
+
+namespace Sodalis.Tests;
+
+public sealed class PrivateVisualLoreContextTests
+{
+    private const string Corpus = """
+        THE STRANGER
+        A hidden ring world contains a river and four major regions.
+
+        FORBIDDEN ARCHIVE
+        The private solution involves a hidden route that must never be volunteered.
+        """;
+
+    [Fact]
+    public void InterpreterReceivesTheCompletePrivateCorpus()
+    {
+        var context = new PrivateVisualLoreContext(Corpus);
+
+        var instructions = context.BuildInterpreterDeveloperInstructions();
+
+        Assert.Contains("THE STRANGER", instructions);
+        Assert.Contains("FORBIDDEN ARCHIVE", instructions);
+        Assert.Contains("hidden route", instructions);
+        Assert.Contains("PRIVATE RECOGNITION", instructions);
+        Assert.Contains("SOL'S SPOKEN EXPEDITION KNOWLEDGE", instructions);
+        Assert.Contains("must not expose an undiscovered", instructions);
+        Assert.Equal(Corpus.Trim().Length, context.CorpusCharacterCount);
+    }
+
+    [Fact]
+    public void RealtimeInstructionsExcludeTheCompletePrivateCorpus()
+    {
+        var context = new PrivateVisualLoreContext(Corpus);
+
+        var instructions = context.BuildRealtimeDeveloperInstructions();
+
+        Assert.Contains("Focused DLC knowledge", instructions);
+        Assert.Contains("SODALIS REALTIME GUIDANCE", instructions);
+        Assert.Contains("one spoiler-safe observation", instructions);
+        Assert.DoesNotContain("FORBIDDEN ARCHIVE", instructions);
+        Assert.DoesNotContain("hidden route that must never", instructions);
+        Assert.True(
+            instructions.Length
+                < context.BuildInterpreterDeveloperInstructions().Length,
+            $"Expected focused realtime instructions ({instructions.Length}) "
+            + "to be smaller than complete interpreter instructions.");
+    }
+
+    [Fact]
+    public void TurnContextCarriesCurrentDiscoveryBoundaryWithoutRepeatingSecrets()
+    {
+        var context = new PrivateVisualLoreContext(Corpus);
+        var progress = new ExpeditionProgress
+        {
+            CampaignState = "Base game complete; investigating the Stranger.",
+            Discoveries =
+            [
+                new DiscoveryRecord(
+                    "THE STRANGER",
+                    "Entered the ring world and used the river.",
+                    DateTimeOffset.UtcNow),
+            ],
+        };
+
+        var grounding = context.BuildTurnGroundingContext(
+            progress,
+            frameAttached: true);
+
+        Assert.Contains("SODALIS DISCLOSURE STATE", grounding);
+        Assert.Contains("THE STRANGER", grounding);
+        Assert.Contains("Entered the ring world", grounding);
+        Assert.Contains("exact location", grounding);
+        Assert.Contains(
+            "Recognition may be complete; disclosure follows the advancing",
+            grounding);
+        Assert.DoesNotContain("FORBIDDEN ARCHIVE", grounding);
+        Assert.DoesNotContain("hidden route that must never", grounding);
+    }
+
+    [Fact]
+    public void NonVisualTurnForbidsClaimsAboutTheCurrentScreen()
+    {
+        var context = new PrivateVisualLoreContext(Corpus);
+
+        var grounding = context.BuildTurnGroundingContext(
+            new ExpeditionProgress(),
+            frameAttached: false);
+
+        Assert.Contains("No fresh game image is attached", grounding);
+        Assert.Contains("Do not claim new current visual evidence", grounding);
+        Assert.Contains(
+            "No game or companion discoveries are recorded",
+            grounding);
+    }
+
+    [Fact]
+    public void TurnContextTreatsConfirmedHistoryAsFreelyDiscussable()
+    {
+        var context = new PrivateVisualLoreContext(Corpus);
+        var progress = new ExpeditionProgress
+        {
+            Discoveries =
+            [
+                new DiscoveryRecord(
+                    "THE STRANGER",
+                    "We entered the ring world.",
+                    DateTimeOffset.UtcNow),
+            ],
+            CompanionMemories =
+            [
+                new CompanionMemoryRecord(
+                    "shared-mechanic",
+                    "We confirmed that lantern light moves the projected doors.",
+                    DateTimeOffset.UtcNow),
+            ],
+        };
+        var journal = new ExpeditionJournalBriefing(
+            2,
+            [
+                new ExpeditionJournalEntry(
+                    "1",
+                    "discovery",
+                    "Reservoir tower",
+                    "We reached and identified the tower together.",
+                    "Reservoir",
+                    "confirmed",
+                    ["tower"],
+                    DateTimeOffset.UtcNow),
+                new ExpeditionJournalEntry(
+                    "2",
+                    "theory",
+                    "The sealed object",
+                    "We suspect the seals respond to light.",
+                    "Reservoir",
+                    "testing",
+                    ["theory"],
+                    DateTimeOffset.UtcNow),
+            ],
+            [
+                new ExpeditionJournalEntry(
+                    "2",
+                    "theory",
+                    "The sealed object",
+                    "We suspect the seals respond to light.",
+                    "Reservoir",
+                    "testing",
+                    ["theory"],
+                    DateTimeOffset.UtcNow),
+            ]);
+
+        var grounding = context.BuildTurnGroundingContext(
+            progress,
+            frameAttached: true,
+            journal: journal);
+        var recapGrounding = context.BuildTurnGroundingContext(
+            progress,
+            frameAttached: true,
+            journal: journal,
+            comprehensiveRecap: true);
+
+        Assert.Contains("shared-mechanic", grounding);
+        Assert.Contains("Reservoir tower", grounding);
+        Assert.Contains("Working theories", grounding);
+        Assert.Contains("The sealed object", grounding);
+        Assert.Contains("Freely name", grounding);
+        Assert.Contains("Do not make Sol rediscover known information", grounding);
+        Assert.Contains("diagnostic logs", grounding);
+        Assert.Contains("Startup recap mode", recapGrounding);
+        Assert.Contains("complete allowed recap source", recapGrounding);
+        Assert.DoesNotContain("FORBIDDEN ARCHIVE", recapGrounding);
+    }
+
+    [Fact]
+    public void RealtimeGuidanceFocusesPrivateDlcKnowledgeWithoutDisclosingItAsSpeech()
+    {
+        var context = new PrivateVisualLoreContext(Corpus);
+        var progress = new ExpeditionProgress
+        {
+            CampaignState = "Base game complete; investigating the Stranger.",
+            Discoveries =
+            [
+                new DiscoveryRecord(
+                    "THE STRANGER",
+                    "Entered the ring world and used the river.",
+                    DateTimeOffset.UtcNow),
+            ],
+        };
+        var journal = new ExpeditionJournalBriefing(
+            1,
+            [],
+            [
+                new ExpeditionJournalEntry(
+                    "1",
+                    "question",
+                    "Forbidden archive route",
+                    "We are trying to understand the sealed path.",
+                    "The Stranger",
+                    "open",
+                    ["route"],
+                    DateTimeOffset.UtcNow),
+            ]);
+
+        var guidance = context.BuildRealtimeGuidanceContext(
+            progress,
+            journal,
+            "The Stranger artifact sealed path");
+
+        Assert.Contains("SODALIS REALTIME GUIDANCE", guidance);
+        Assert.Contains("intended solution path", guidance);
+        Assert.Contains("Forbidden archive route", guidance);
+        Assert.Contains("THE STRANGER", guidance);
+        Assert.Contains("Entered the ring world and used the river", guidance);
+        Assert.Contains("Most recent confirmed discoveries", guidance);
+        Assert.Contains("Keep the complete answer private", guidance);
+        Assert.Contains("specific question about the traveler's theory", guidance);
+        Assert.Contains("never quote", guidance);
+        Assert.DoesNotContain(
+            "complete private DLC corpus already in thread context",
+            guidance);
+    }
+
+    [Fact]
+    public void RealtimeGuidanceRanksOnlyDlcBeforeApplyingItsResultLimit()
+    {
+        const string mixedCorpus = """
+            BASE GAME SIGNAL
+            Artifact artifact artifact signal signal signal.
+
+            ECHOES OF THE EYE
+            DLC reference boundary.
+
+            DREAM ARTIFACT
+            The artifact belongs to the simulation investigation.
+            """;
+        var context = new PrivateVisualLoreContext(mixedCorpus);
+
+        var guidance = context.BuildRealtimeGuidanceContext(
+            new ExpeditionProgress
+            {
+                CampaignState = "Investigating Echoes of the Eye.",
+            },
+            new ExpeditionJournalBriefing(0, [], []),
+            "artifact signal");
+
+        Assert.Contains("DREAM ARTIFACT", guidance);
+        Assert.DoesNotContain("BASE GAME SIGNAL", guidance);
+    }
+
+    [Fact]
+    public void RealtimeGuidancePinsPrivateWalkthroughKnowledgeToExactLocation()
+    {
+        const string locationCorpus = """
+            ECHOES OF THE EYE
+            DLC reference boundary.
+
+            HIDDEN GORGE
+            Hidden Gorge lore and the private bridge solution belong to this district.
+
+            CINDER ISLES
+            Cinder Isles has an unrelated tower solution.
+            """;
+        var context = new PrivateVisualLoreContext(locationCorpus);
+
+        var guidance = context.BuildRealtimeGuidanceContext(
+            new ExpeditionProgress
+            {
+                CampaignState = "Investigating Echoes of the Eye.",
+            },
+            new ExpeditionJournalBriefing(0, [], []),
+            "Cinder Isles tower",
+            "The Stranger Hidden Gorge");
+
+        Assert.Contains("current-location lore, walkthrough solutions, and secrets", guidance);
+        Assert.Contains("HIDDEN GORGE", guidance);
+        Assert.Contains("private bridge solution", guidance);
+        Assert.Contains("Keep the complete answer private", guidance);
+    }
+}

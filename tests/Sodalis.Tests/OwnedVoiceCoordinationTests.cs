@@ -1,0 +1,335 @@
+using Sodalis.Codex;
+using Sodalis.Configuration;
+using Sodalis.Capture;
+
+namespace Sodalis.Tests;
+
+public sealed class OwnedVoiceCoordinationTests
+{
+    [Fact]
+    public void RoutineVisualResponsesExpireButInvestigationIsDurable()
+    {
+        var capturedAt = DateTimeOffset.UtcNow;
+        var completedAt = capturedAt + TimeSpan.FromSeconds(20);
+        var maximumAge = TimeSpan.FromSeconds(8);
+
+        Assert.True(
+            VisualEvidenceFreshnessPolicy.ShouldDiscardResponse(
+                GroundedTurnMode.Heartbeat,
+                capturedAt,
+                completedAt,
+                maximumAge));
+        Assert.True(
+            VisualEvidenceFreshnessPolicy.ShouldDiscardResponse(
+                GroundedTurnMode.Look,
+                capturedAt,
+                completedAt,
+                maximumAge));
+        Assert.False(
+            VisualEvidenceFreshnessPolicy.ShouldDiscardResponse(
+                GroundedTurnMode.Investigation,
+                capturedAt,
+                completedAt,
+                maximumAge));
+        Assert.True(
+            VisualEvidenceFreshnessPolicy.ShouldDiscardResponse(
+                GroundedTurnMode.Startup,
+                capturedAt,
+                completedAt,
+                maximumAge));
+    }
+
+    [Fact]
+    public void ExpiredExplicitVisualCanReuseAnswerOnlyAfterUnchangedRefresh()
+    {
+        var capturedAt = DateTimeOffset.UtcNow;
+        var now = capturedAt.AddSeconds(14);
+        var maximumAge = TimeSpan.FromSeconds(8);
+
+        Assert.True(
+            GroundedEvidenceRefreshPolicy.RequiresRefresh(
+                GroundedTurnMode.Look,
+                capturedAt,
+                now,
+                maximumAge));
+        Assert.False(
+            GroundedEvidenceRefreshPolicy.RequiresRefresh(
+                GroundedTurnMode.Look,
+                capturedAt,
+                capturedAt.AddSeconds(4),
+                maximumAge));
+        Assert.False(
+            GroundedEvidenceRefreshPolicy.RequiresRefresh(
+                GroundedTurnMode.Investigation,
+                capturedAt,
+                capturedAt.AddMinutes(5),
+                maximumAge));
+        Assert.True(
+            GroundedEvidenceRefreshPolicy.CanReuseGeneratedResponse(
+                0.04,
+                0.18));
+        Assert.False(
+            GroundedEvidenceRefreshPolicy.CanReuseGeneratedResponse(
+                0.24,
+                0.18));
+    }
+
+    [Fact]
+    public void GroundedProfilesIncreaseReasoningForExplicitAttention()
+    {
+        var settings = new AppSettings();
+
+        var heartbeat = GroundedTurnProfile.For(
+            GroundedTurnMode.Heartbeat,
+            settings);
+        var look = GroundedTurnProfile.For(GroundedTurnMode.Look, settings);
+        var investigate = GroundedTurnProfile.For(
+            GroundedTurnMode.Investigation,
+            settings);
+
+        Assert.Equal(("gpt-5.6-luna", "low", "high"), (
+            heartbeat.Model,
+            heartbeat.ReasoningEffort,
+            heartbeat.ImageDetail));
+        Assert.Equal(("gpt-5.6-luna", "low", "high"), (
+            look.Model,
+            look.ReasoningEffort,
+            look.ImageDetail));
+        Assert.Equal(("gpt-5.6-sol", "medium", "high"), (
+            investigate.Model,
+            investigate.ReasoningEffort,
+            investigate.ImageDetail));
+        Assert.False(look.IncludeJournal);
+        Assert.True(investigate.IncludeJournal);
+        Assert.Equal(TimeSpan.FromSeconds(90), investigate.Deadline);
+        Assert.Equal((25, 55), (heartbeat.MinimumWords, heartbeat.MaximumWords));
+        Assert.Equal((25, 60), (look.MinimumWords, look.MaximumWords));
+    }
+
+    [Theory]
+    [InlineData(VoiceFloorOwner.ExplicitVisual, true)]
+    [InlineData(VoiceFloorOwner.Investigation, true)]
+    [InlineData(VoiceFloorOwner.CommittedHeartbeat, true)]
+    [InlineData(VoiceFloorOwner.Heartbeat, false)]
+    [InlineData(VoiceFloorOwner.Realtime, false)]
+    public void TravelerOwnedGroundedSpeechIsNeverDroppedForMutedRealtimeAudio(
+        VoiceFloorOwner owner,
+        bool expected)
+    {
+        Assert.Equal(expected, GroundedSpeechDeliveryPolicy.MustDeliver(owner));
+    }
+
+    [Fact]
+    public void InvestigationAlwaysDeliversAgainstItsFrozenTriggerFrame()
+    {
+        var capturedAt = DateTimeOffset.UtcNow;
+        var deliveredAt = capturedAt.AddMinutes(5);
+        var maximumAge = TimeSpan.FromSeconds(8);
+
+        Assert.False(
+            GroundedSpeechDeliveryPolicy.RequiresEvidenceValidation(
+                VoiceFloorOwner.Investigation,
+                capturedAt,
+                deliveredAt,
+                maximumAge));
+        Assert.True(
+            GroundedSpeechDeliveryPolicy.RequiresEvidenceValidation(
+                VoiceFloorOwner.ExplicitVisual,
+                capturedAt,
+                deliveredAt,
+                maximumAge));
+    }
+
+    [Fact]
+    public void StartupProfileIsBriefAndFast()
+    {
+        var startup = GroundedTurnProfile.For(
+            GroundedTurnMode.Startup,
+            new AppSettings());
+
+        Assert.Equal("low", startup.ReasoningEffort);
+        Assert.Equal(TimeSpan.FromSeconds(12), startup.Deadline);
+        Assert.Equal((12, 8), (
+            startup.RecentJournalLimit,
+            startup.OpenThreadLimit));
+        Assert.Equal((50, 90), (
+            startup.MinimumWords,
+            startup.MaximumWords));
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    public void RealtimeStateRequiresDeliveredGroundedSpeech(
+        bool speechDelivered,
+        bool frameAttached,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            GroundedVisualStatePolicy.ShouldSynchronize(
+                speechDelivered,
+                frameAttached));
+    }
+
+    [Fact]
+    public void VisualRecoveryOnlyBlamesTheViewForCaptureFailures()
+    {
+        var captureMessage = VisualRecoveryMessagePolicy.Build(
+            new GameCaptureException("black"));
+        var staleMessage = VisualRecoveryMessagePolicy.Build(
+            new TimeoutException("stale"));
+        var otherMessage = VisualRecoveryMessagePolicy.Build(
+            new InvalidOperationException("busy"));
+
+        Assert.Contains("dark or minimized", captureMessage);
+        Assert.DoesNotContain("link", captureMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("view changed", staleMessage);
+        Assert.DoesNotContain("link", staleMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("missed that visual turn", otherMessage);
+        Assert.DoesNotContain("link", otherMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(0.18, 0.18, true)]
+    [InlineData(0.179, 0.18, false)]
+    [InlineData(double.NaN, 0.18, false)]
+    public void AutomaticVisualTurnsRequireMeaningfulFreshEvidence(
+        double sceneConfidence,
+        double minimumSceneConfidence,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            AutomaticVisualUpdatePolicy.ShouldGenerate(
+                sceneConfidence,
+                minimumSceneConfidence));
+    }
+
+    [Fact]
+    public void CommittedSpeechKeepsTheFloorUntilExplicitlyReleased()
+    {
+        var arbiter = new VoiceFloorArbiter();
+        var now = DateTimeOffset.UtcNow;
+
+        Assert.True(
+            arbiter.TryAcquire(
+                VoiceFloorOwner.Heartbeat,
+                "heartbeat",
+                now).Acquired);
+        var traveler = arbiter.TryAcquire(
+            VoiceFloorOwner.Traveler,
+            "traveler",
+            now.AddMilliseconds(1));
+        Assert.True(traveler.Acquired);
+        Assert.Equal(VoiceFloorOwner.Heartbeat, traveler.PreemptedOwner);
+        var committed = arbiter.TryAcquire(
+            VoiceFloorOwner.CommittedHeartbeat,
+            "committed",
+            now.AddMilliseconds(2));
+        Assert.True(committed.Acquired);
+        Assert.Equal(VoiceFloorOwner.Traveler, committed.PreemptedOwner);
+        Assert.False(
+            arbiter.TryAcquire(
+                VoiceFloorOwner.Traveler,
+                "brief-interruption",
+                now.AddMilliseconds(3)).Acquired);
+        var visual = arbiter.TryAcquire(
+            VoiceFloorOwner.ExplicitVisual,
+            "visual",
+            now.AddMilliseconds(4));
+        Assert.True(visual.Acquired);
+        Assert.Equal(VoiceFloorOwner.CommittedHeartbeat, visual.PreemptedOwner);
+        var investigation = arbiter.TryAcquire(
+            VoiceFloorOwner.Investigation,
+            "investigation",
+            now.AddMilliseconds(5));
+        Assert.True(investigation.Acquired);
+        Assert.Equal(VoiceFloorOwner.ExplicitVisual, investigation.PreemptedOwner);
+        Assert.False(
+            arbiter.TryAcquire(
+                VoiceFloorOwner.Traveler,
+                "late-realtime",
+                now.AddMilliseconds(6)).Acquired);
+    }
+
+    [Fact]
+    public void PrefixTranscriptRevisionsRemainOneUtterance()
+    {
+        var coalescer = new TranscriptRevisionCoalescer();
+        var now = DateTimeOffset.UtcNow;
+
+        var first = coalescer.Observe("Can you", now);
+        var second = coalescer.Observe(
+            "Can you look at this",
+            now.AddMilliseconds(500));
+        var duplicate = coalescer.Observe(
+            "Can you look at this",
+            now.AddMilliseconds(700));
+
+        Assert.Equal(first.UtteranceId, second.UtteranceId);
+        Assert.True(second.ReplacedPrevious);
+        Assert.Equal(1, second.Revision);
+        Assert.True(duplicate.Duplicate);
+        Assert.Equal(second.TextHash, duplicate.TextHash);
+    }
+
+    [Fact]
+    public void DueHeartbeatWaitsForStableQuietWithoutRearming()
+    {
+        var scheduler = new ProactiveHeartbeatScheduler(
+            TimeSpan.FromSeconds(15),
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromSeconds(45),
+            TimeSpan.FromMilliseconds(1500),
+            static (_, _) => 15);
+        var start = DateTimeOffset.UtcNow;
+        scheduler.Arm(start);
+
+        scheduler.ObserveBusy(start.AddSeconds(16));
+        Assert.True(scheduler.Pending);
+        scheduler.ObserveQuiet(start.AddSeconds(20));
+        Assert.False(scheduler.IsReady(start.AddSeconds(21)));
+        Assert.True(scheduler.IsReady(start.AddSeconds(21.5)));
+        Assert.Equal(start.AddSeconds(15), scheduler.NextAt);
+    }
+
+    [Fact]
+    public void ThirtyMinuteQuietSoakKeepsEveryHeartbeatInsideCadence()
+    {
+        var sequence = 14;
+        var scheduler = new ProactiveHeartbeatScheduler(
+            TimeSpan.FromSeconds(15),
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromSeconds(45),
+            TimeSpan.FromMilliseconds(1500),
+            (_, _) => sequence = sequence == 30 ? 15 : sequence + 1);
+        var start = DateTimeOffset.UtcNow;
+        var previous = start;
+        var now = start;
+        var intervals = new List<TimeSpan>();
+        scheduler.Arm(start);
+
+        while (now < start.AddMinutes(30))
+        {
+            now = now.AddMilliseconds(500);
+            if (!scheduler.IsReady(now))
+            {
+                continue;
+            }
+
+            intervals.Add(now - previous);
+            previous = now;
+            scheduler.Arm(now);
+        }
+
+        Assert.True(intervals.Count >= 60);
+        Assert.All(
+            intervals,
+            interval => Assert.InRange(
+                interval,
+                TimeSpan.FromSeconds(15),
+                TimeSpan.FromSeconds(30)));
+    }
+}

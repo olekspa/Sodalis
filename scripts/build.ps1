@@ -1,0 +1,49 @@
+[CmdletBinding()]
+param(
+    [switch]$SkipTests
+)
+
+$ErrorActionPreference = 'Stop'
+$projectRoot = Split-Path -Parent $PSScriptRoot
+$solution = Join-Path $projectRoot 'Sodalis.slnx'
+$project = Join-Path $projectRoot 'src\Sodalis\Sodalis.csproj'
+$output = Join-Path $projectRoot 'artifacts\sodalis'
+
+Push-Location $projectRoot
+try {
+    dotnet restore $solution
+    if ($LASTEXITCODE -ne 0) {
+        throw "dotnet restore failed with exit code $LASTEXITCODE"
+    }
+
+    if (-not $SkipTests) {
+        dotnet test $solution --no-restore --configuration Release
+        if ($LASTEXITCODE -ne 0) {
+            throw "dotnet test failed with exit code $LASTEXITCODE"
+        }
+    }
+
+    dotnet publish $project `
+        --configuration Release `
+        --runtime win-x64 `
+        --self-contained true `
+        --output $output `
+        -p:PublishSingleFile=true `
+        -p:IncludeNativeLibrariesForSelfExtract=true
+    if ($LASTEXITCODE -ne 0) {
+        throw "dotnet publish failed with exit code $LASTEXITCODE"
+    }
+
+    $executable = Join-Path $output 'Sodalis.exe'
+    if (-not (Test-Path -LiteralPath $executable)) {
+        throw "Publish completed without producing $executable"
+    }
+
+    Write-Host "Sodalis published to $executable"
+    Write-Host 'For Voice, install or refresh the personal sodalis plugin, then start a new Voice task.'
+    Write-Host 'Sol can launch the tray on demand during an expedition; .\scripts\start-tray.ps1 and the Desktop shortcut remain manual fallbacks.'
+    Write-Host 'Sodalis does not register itself to start when Windows signs in.'
+}
+finally {
+    Pop-Location
+}

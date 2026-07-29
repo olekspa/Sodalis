@@ -1,0 +1,164 @@
+using Sodalis.Configuration;
+using Sodalis.Capture;
+
+namespace Sodalis.Codex;
+
+public enum GroundedTurnMode
+{
+    Heartbeat,
+    Look,
+    Investigation,
+    Startup,
+}
+
+public sealed record GroundedTurnProfile(
+    GroundedTurnMode Mode,
+    string Kind,
+    string Model,
+    string ReasoningEffort,
+    string ImageDetail,
+    bool IncludeJournal,
+    int RecentJournalLimit,
+    int OpenThreadLimit,
+    TimeSpan Deadline,
+    int MinimumWords,
+    int MaximumWords)
+{
+    public static GroundedTurnProfile For(
+        GroundedTurnMode mode,
+        AppSettings settings) =>
+        mode switch
+        {
+            GroundedTurnMode.Heartbeat => new(
+                mode,
+                "automatic telemetry",
+                settings.OwnedVoiceGroundedModel,
+                settings.OwnedVoiceHeartbeatReasoningEffort,
+                VisualImageDetailSelector.ForAutomaticTurn(),
+                true,
+                6,
+                6,
+                TimeSpan.FromSeconds(settings.OwnedVoiceHeartbeatDeadlineSeconds),
+                25,
+                55),
+            GroundedTurnMode.Look => new(
+                mode,
+                "legacy traveler visual",
+                settings.OwnedVoiceLookModel,
+                settings.OwnedVoiceLookReasoningEffort,
+                "high",
+                false,
+                0,
+                0,
+                TimeSpan.FromSeconds(settings.OwnedVoiceLookDeadlineSeconds),
+                25,
+                60),
+            GroundedTurnMode.Investigation => new(
+                mode,
+                "traveler investigation",
+                settings.OwnedVoiceInvestigationModel,
+                settings.OwnedVoiceInvestigationReasoningEffort,
+                "high",
+                true,
+                24,
+                12,
+                TimeSpan.FromSeconds(
+                    settings.OwnedVoiceInvestigationDeadlineSeconds),
+                100,
+                150),
+            GroundedTurnMode.Startup => new(
+                mode,
+                "startup telemetry",
+                settings.OwnedVoiceGroundedModel,
+                "low",
+                VisualImageDetailSelector.ForStartupTurn(),
+                true,
+                12,
+                8,
+                TimeSpan.FromSeconds(12),
+                50,
+                90),
+            _ => throw new ArgumentOutOfRangeException(nameof(mode)),
+        };
+}
+
+public static class VisualEvidenceFreshnessPolicy
+{
+    public static bool IsExpired(
+        DateTimeOffset capturedAt,
+        DateTimeOffset now,
+        TimeSpan maximumAge) =>
+        now - capturedAt > maximumAge;
+
+    public static bool ShouldDiscardResponse(
+        GroundedTurnMode mode,
+        DateTimeOffset capturedAt,
+        DateTimeOffset now,
+        TimeSpan maximumAge) =>
+        mode != GroundedTurnMode.Investigation
+        && IsExpired(capturedAt, now, maximumAge);
+}
+
+public static class GroundedEvidenceRefreshPolicy
+{
+    public static bool RequiresRefresh(
+        GroundedTurnMode mode,
+        DateTimeOffset capturedAt,
+        DateTimeOffset now,
+        TimeSpan maximumAge) =>
+        mode != GroundedTurnMode.Investigation
+        && VisualEvidenceFreshnessPolicy.IsExpired(
+            capturedAt,
+            now,
+            maximumAge);
+
+    public static bool CanReuseGeneratedResponse(
+        double refreshedSceneConfidence,
+        double meaningfulChangeThreshold) =>
+        !double.IsNaN(refreshedSceneConfidence)
+        && refreshedSceneConfidence < meaningfulChangeThreshold;
+}
+
+public static class GroundedVisualStatePolicy
+{
+    public static bool ShouldSynchronize(
+        bool speechDelivered,
+        bool frameAttached) =>
+        speechDelivered && frameAttached;
+}
+
+public static class GroundedSpeechDeliveryPolicy
+{
+    public static bool MustDeliver(VoiceFloorOwner owner) =>
+        owner is VoiceFloorOwner.ExplicitVisual
+            or VoiceFloorOwner.Investigation
+            or VoiceFloorOwner.CommittedHeartbeat;
+
+    public static bool RequiresEvidenceValidation(
+        VoiceFloorOwner owner,
+        DateTimeOffset capturedAt,
+        DateTimeOffset now,
+        TimeSpan maximumAge) =>
+        owner != VoiceFloorOwner.Investigation
+        && VisualEvidenceFreshnessPolicy.IsExpired(
+            capturedAt,
+            now,
+            maximumAge);
+}
+
+public static class VisualRecoveryMessagePolicy
+{
+    public static string Build(Exception exception) =>
+        exception switch
+        {
+            GameCaptureException =>
+                "The game view itself was dark or minimized for that moment. "
+                + "Bring it back into view and show me again.",
+            TimeoutException =>
+                "That view changed before I could answer it cleanly. "
+                + "Hold on this angle for a beat and show me again.",
+            _ =>
+                "I missed that visual turn, but I'm still right here. "
+                + "Show me again and we'll pick it back up.",
+        };
+}

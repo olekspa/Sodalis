@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'OuterWildsTelemetry'">
+    <BaseIntermediateOutputPath>obj\Modern\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>obj\Modern\</MSBuildProjectExtensionsPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'OuterWildsTelemetry.Legacy'">
+    <BaseIntermediateOutputPath>obj\Legacy\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>obj\Legacy\</MSBuildProjectExtensionsPath>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,20 @@
+{
+  "name": "sodalis",
+  "interface": {
+    "displayName": "Sodalis"
+  },
+  "plugins": [
+    {
+      "name": "sodalis",
+      "source": {
+        "source": "local",
+        "path": "./plugins/sodalis"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "games"
+    }
+  ]
+}
