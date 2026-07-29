@@ -154,33 +154,12 @@ public sealed class CompanionPipeServer : IAsyncDisposable
     {
         try
         {
-            if (_expeditionRuntime.IsOwnedVoiceRunning
-                && (request.Method.Equals(
-                        "look",
-                        StringComparison.OrdinalIgnoreCase)
-                    || request.Method.Equals(
-                        "await",
-                        StringComparison.OrdinalIgnoreCase)))
-            {
-                return new CompanionResponse(
-                    request.Id,
-                    false,
-                    "Sodalis-owned Voice already owns visual capture and scheduling. "
-                    + "Do not start a second visual path; remain silent while the "
-                    + "owned runtime routes the traveler request.");
-            }
-
             return request.Method.ToLowerInvariant() switch
             {
                 "status" => new CompanionResponse(
                     request.Id,
                     true,
                     Status: _coordinator.GetStatus()),
-                "look" => await LookAsync(request, cancellationToken),
-                "mark" => await MarkAsync(request, cancellationToken),
-                "await" => await AwaitAsync(request, cancellationToken),
-                "pause" => SetPaused(request, true),
-                "resume" => SetPaused(request, false),
                 "start-expedition" => await StartExpeditionAsync(
                     request,
                     cancellationToken),
@@ -197,33 +176,6 @@ public sealed class CompanionPipeServer : IAsyncDisposable
                 cancellationToken);
             return new CompanionResponse(request.Id, false, exception.Message);
         }
-    }
-
-    private async Task<CompanionResponse> MarkAsync(
-        CompanionRequest request,
-        CancellationToken cancellationToken)
-    {
-        var frame = await _coordinator.MarkVisualEventAsync(
-            request.Trigger ?? "manual-hotkey",
-            cancellationToken);
-        await _expeditionRuntime.NotifyVisualFrameAsync(frame, cancellationToken);
-        return new CompanionResponse(request.Id, true, Frame: frame);
-    }
-
-    private async Task<CompanionResponse> AwaitAsync(
-        CompanionRequest request,
-        CancellationToken cancellationToken)
-    {
-        var frame = await _coordinator.WaitForVisualEventAsync(
-            TimeSpan.FromSeconds(Math.Clamp(request.TimeoutSeconds ?? 18, 5, 60)),
-            Math.Clamp(request.MinimumConfidence ?? 0.72, 0, 1),
-            cancellationToken);
-        if (frame is not null)
-        {
-            await _expeditionRuntime.NotifyVisualFrameAsync(frame, cancellationToken);
-        }
-
-        return new CompanionResponse(request.Id, true, Frame: frame);
     }
 
     private async Task<CompanionResponse> StartExpeditionAsync(
@@ -250,42 +202,4 @@ public sealed class CompanionPipeServer : IAsyncDisposable
             Stop: status);
     }
 
-    private CompanionResponse SetPaused(CompanionRequest request, bool fallback)
-    {
-        _coordinator.SetPaused(request.Paused ?? fallback);
-        return new CompanionResponse(request.Id, true, Status: _coordinator.GetStatus());
-    }
-
-    private async Task<CompanionResponse> LookAsync(
-        CompanionRequest request,
-        CancellationToken cancellationToken)
-    {
-        var pinned = request.ForceCapture is true ? null : _coordinator.TakePinned();
-        if (pinned is not null && File.Exists(pinned.Path))
-        {
-            await _expeditionRuntime.NotifyVisualFrameAsync(
-                pinned,
-                cancellationToken);
-            return new CompanionResponse(request.Id, true, Frame: pinned);
-        }
-
-        var latest = _coordinator.GetLatest();
-        var maximumAge = TimeSpan.FromSeconds(Math.Clamp(request.MaxAgeSeconds ?? 5, 0, 300));
-        if (request.ForceCapture is not true
-            && latest is not null
-            && DateTimeOffset.UtcNow - latest.CapturedAt <= maximumAge
-            && File.Exists(latest.Path))
-        {
-            await _expeditionRuntime.NotifyVisualFrameAsync(
-                latest,
-                cancellationToken);
-            return new CompanionResponse(request.Id, true, Frame: latest);
-        }
-
-        var frame = await _coordinator.CaptureNowAsync(
-            request.Trigger ?? "agent-look",
-            cancellationToken);
-        await _expeditionRuntime.NotifyVisualFrameAsync(frame, cancellationToken);
-        return new CompanionResponse(request.Id, true, Frame: frame);
-    }
 }

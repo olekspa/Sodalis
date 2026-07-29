@@ -42,7 +42,7 @@ public static class FirstRunSetupWizard
             Width = 640,
             Height = 38,
             Text = "Sodalis uses your signed-in Codex account and needs no API key. "
-                + "VB-CABLE is optional; owned Voice uses Windows defaults.",
+                + "Owned Voice uses the Windows default microphone and playback device.",
         };
         form.Controls.Add(explanation);
         var save = new Button
@@ -152,8 +152,7 @@ public static class FirstRunSetupWizard
         template ??= new JsonObject();
         template["gameExecutablePath"] = Path.GetFullPath(gameExecutable);
         template["owmlLauncherPath"] = Path.GetFullPath(owmlLauncher);
-        template["nativeVoicePulseEnabled"] = false;
-        template["nativeVoicePhysicalMicrophoneContains"] = "Windows default";
+        template["ownedVoicePhysicalMicrophoneContains"] = "Windows default";
         template["ownedVoicePlaybackContains"] = "Windows default";
         Directory.CreateDirectory(paths.DataDirectory);
         var temporary = paths.UserSettingsFile + ".tmp";

@@ -15,4 +15,4 @@ Start-Process `
     -WorkingDirectory $projectRoot `
     -WindowStyle Hidden
 
-Write-Host 'Sodalis started. Look for its tray icon; Ctrl+Shift+F9 marks a visual event.'
+Write-Host 'Sodalis started. Use the tray for status, owned Voice, or a diagnostic capture.'

@@ -10,12 +10,7 @@ public static class CompanionRpc
 public sealed record CompanionRequest(
     string Id,
     string Method,
-    string? Trigger = null,
-    int? TimeoutSeconds = null,
-    double? MinimumConfidence = null,
-    int? MaxAgeSeconds = null,
-    bool? ForceCapture = null,
-    bool? Paused = null);
+    int? TimeoutSeconds = null);
 
 public sealed record ExpeditionLaunchStatus(
     bool Ok,
@@ -33,7 +28,6 @@ public sealed record ExpeditionLaunchStatus(
 public sealed record ExpeditionStopStatus(
     bool Ok,
     bool OwnedVoiceStopped,
-    bool NativeVoiceStopped,
     bool GameWasRunning,
     bool GameClosed,
     bool GameForceClosed,

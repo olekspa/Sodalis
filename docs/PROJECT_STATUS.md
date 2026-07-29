@@ -26,9 +26,8 @@ threads, focused DLC lore/wiki/walkthrough excerpts, and the complete private
 corpus. Realtime is explicitly forbidden from acknowledging the command or
 complaining about visual access; only the grounded answer is spoken.
 
-When telemetry is enabled, the tray does not start the passive screenshot
-watcher, global visual hotkey, or native VB-CABLE screenshot pulse. The existing
-15–30 second heartbeat cadence and conversational-floor arbitration now drive
+The tray has no passive screenshot watcher, global visual hotkey, or virtual
+audio relay. The existing 15–30 second heartbeat cadence and conversational-floor arbitration drive
 telemetry-only proactive reactions; Sol may remain silent when current state is
 stale, unchanged, or too low-value to justify airtime.
 
@@ -103,28 +102,18 @@ This is the preferred proactive path.
 - Sodalis launches the installed Codex app-server using the existing Codex login.
 - A repository-rooted V3 realtime Voice task starts over a hidden WebView2 WebRTC transport.
 - Physical microphone PCM is injected into the owned WebRTC input track; this avoids unsupported V3 `input_audio.append` events.
-- A fresh game image enters an ordinary Codex turn as `localImage`.
 - Ordinary greetings, banter, lore conversation, and nonvisual questions are answered directly by realtime Voice.
-- Explicit visual requests and meaningful proactive scene changes enter a Codex `localImage` turn; its sanitized response is delivered with `thread/realtime/appendSpeech`.
-- On a 20–45 second opportunity, after a stable-silence guard, Sodalis captures a frame and skips the Codex turn entirely when scene-change confidence is low.
+- Only the exact word `investigate` enters a Codex `localImage` turn; its sanitized response is delivered with `thread/realtime/appendSpeech`.
+- Proactive opportunities are telemetry-only and may remain silent when no meaningful state changed.
 - Microphone and playback activity reset the timer continuously.
 - No API key or separate API billing is used.
-
-### Voice path B: stock Codex Voice compatibility
-
-- VB-CABLE relays the configured physical microphone into `CABLE Output`.
-- Launching the tray manually or through `start_visual_companion` starts the pulse relay automatically; Windows itself never launches Sodalis.
-- On a 4–9 second deadline, after a 1.5-second stable-silence guard, Sodalis captures a fresh frame and mixes a private wake cue into the virtual microphone.
-- The plugin recognizes the cue, silently calls `look_at_game`, and treats the image as permission for a proactive Sol turn.
-- The cue rotates Sol’s requested vocal texture and repeats the compact personality lock.
-- This path preserves the native Voice overlay but is less deterministic because the desktop-owned Voice session exposes no supported external text-append handle.
 
 ### Personality enforcement
 
 The personality system intentionally uses several small layers:
 
 - `AGENTS.md`: durable complete expedition contract.
-- Personal plugin skill: explicit activation and portable stock-Voice behavior.
+- Personal plugin skill: explicit activation and portable owned-Voice behavior.
 - Realtime session prompt: compact labeled role, personality, verbosity, preamble, tool, long-context, and evidence rules.
 - Codex thread configuration: generic personality disabled, high verbosity, durable developer instructions, and a 64 KB project-document allowance.
 - V3 initial developer item: fresh character lock at session start.
@@ -148,26 +137,23 @@ The personality system intentionally uses several small layers:
 |---|---|---|
 | Border-free visible game capture | Implemented | Desktop backend initializes without Windows Graphics Capture; native capture tests pass. |
 | Configurable frame retention | Implemented | Current default is a 2048-pixel long edge; delivered frames receive separate bounded diagnostic retention. |
-| On-demand visual MCP tool | Implemented and live-tested | Stock Voice successfully called `look_at_game` during gameplay. |
-| Local scene-change and heartbeat selection | Implemented | Capture logs show baseline, scene-change, explicit, and heartbeat frames. |
-| Stock Voice autonomous new turn | Compatibility workaround | VB-CABLE wake cue passes the device smoke test; native Voice still owns the actual turn lifecycle. |
+| On-demand investigation capture | Implemented and live-tested | Owned Voice captured and delivered investigation frames during gameplay. |
 | Owned Voice autonomous visual turn | Implemented and transport-tested | Release smoke test completed image → Codex response → realtime speech with existing login. |
-| Quiet-floor interruption prevention | Implemented | Both bridges monitor traveler input and Sol output before starting a timer-driven turn. |
+| Quiet-floor interruption prevention | Implemented | Owned Voice monitors traveler input and Sol output before starting a telemetry-driven turn. |
 | Persistent expedition memory | Implemented | Snapshot and append-only journal stores have automated coverage. |
 | Long-session character refresh | Implemented | V3 developer initial item plus per-completed-utterance developer refresh. |
 | Expressive reaction variation | Implemented | Deterministic rotation with automated uniqueness checks. |
 | Adaptive drift correction | Implemented | Single-turn evaluator plus six-turn continuity tracker have automated tests and tray telemetry. |
 | Guaranteed perfect roleplay | Not claimable | Model speech remains probabilistic; live multi-turn acceptance testing is required. |
-| Direct external text injection into stock Voice | Unsupported | Installed desktop protocol exposes appendText only on its private app-server connection. |
 | Windows-login autostart | Intentionally absent | No Startup entry, Run key, service, or scheduled task is created. |
 
 ### Current live-test boundary
 
-The published release has passed the full automated suite and the VB-CABLE device smoke test. Owned Voice has completed live image → Codex response → realtime speech sessions with the existing Codex login. The July 27 beta established that capture is now game-process-correct, but also exposed unacceptable 10–19 second ordinary-response latency and overlapping proactive commentary. The hybrid realtime repair below still requires a fresh gameplay acceptance run.
+The published release has passed the full automated suite. Owned Voice has completed live image → Codex response → realtime speech sessions with the existing Codex login. The July 27 beta established that capture is now game-process-correct, but also exposed unacceptable 10–19 second ordinary-response latency and overlapping proactive commentary. The hybrid realtime repair below still requires a fresh gameplay acceptance run.
 
 ### July 27 capture and latency repair
 
-A live owned-Voice session exposed two concrete regressions: a Brave tab whose title contained "Outer Wilds" could outrank the actual game process, and grounded turns could obey the repository's `await_visual_event` rule on top of the owned runtime's native scheduler. The release now requires the configured `OuterWilds` process, validates it again before capture, forbids nested owned-Voice waits, interrupts automatic turns for traveler speech, and retains only the newest pending transcript.
+A live owned-Voice session exposed two concrete regressions: a Brave tab whose title contained "Outer Wilds" could outrank the actual game process, and grounded turns could start a second visual scheduler on top of the owned runtime. The release now requires the configured `OuterWilds` process, validates it again before capture, forbids nested visual waits, interrupts automatic turns for traveler speech, and retains only the newest pending transcript.
 
 The repaired release passes automated tests and formatting verification and is published to the canonical artifact path. It still requires a fresh live gameplay acceptance run, including an open browser tab whose title contains "Outer Wilds."
 
@@ -223,19 +209,6 @@ Run all verification:
 7. Use **Push visual turn to owned Voice now** for an immediate controlled test.
 8. Select **Stop Sodalis-owned Voice** when the expedition ends.
 
-## How to run stock Voice compatibility
-
-1. Install or refresh the personal `sodalis` plugin.
-2. Restart Codex and begin a new empty task in Voice mode before typing another message.
-3. Select `CABLE Output (VB-Audio Virtual Cable)` as the Voice microphone.
-4. Invoke `$sodalis-expedition`.
-5. Start the tray. The native Voice pulse starts with this explicit app launch; use the tray menu only if you previously stopped it.
-6. Launch Outer Wilds in borderless mode.
-7. Confirm manual phrases such as “look at this” work.
-8. Remain quiet for 4–9 seconds plus the 1.5-second stable-silence guard and verify the private wake cue creates a new visual response.
-
-Do not run both Voice bridges simultaneously.
-
 ## Runtime data and logs
 
 ```text
@@ -252,7 +225,6 @@ Do not run both Voice bridges simultaneously.
 Useful logs:
 
 - `tray-YYYYMMDD.log`
-- `native-pulse-smoke-YYYYMMDD.log`
 - `appserver-visual-smoke-YYYYMMDD.log`
 
 Microphone PCM remains in memory and is never written to disk.
@@ -263,7 +235,6 @@ Complete Voice transcripts are not persisted. During an owned-Voice session the 
 
 - Desktop BitBlt requires the game to remain visible and unobscured; minimized capture is unavailable.
 - The app-server realtime surface is experimental and may change between Codex desktop releases.
-- A stock Voice task cannot be externally driven through its private app-server connection. The VB-CABLE cue is an acoustic compatibility bridge, not a direct session API.
 - A generated reply may still occasionally violate style. The owned route can detect, sanitize, and correct several failure classes, but it cannot guarantee every probabilistic utterance.
 - The personality evaluator uses explainable text heuristics. It can detect the presence of world/physics substance and causal reasoning, but it cannot prove that lore is factually correct or that a joke genuinely fits the visible scene.
 - Full confidence requires a measured live expedition covering at least twenty proactive turns, interruptions, quiet travel, danger, solemn scenes, tool failures, and a long-session drift test.

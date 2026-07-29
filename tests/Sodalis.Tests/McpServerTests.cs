@@ -51,8 +51,8 @@ public sealed class McpServerTests
         var tools = await client.ListToolsAsync();
         var names = tools.Select(static tool => tool.Name).ToHashSet(StringComparer.Ordinal);
 
-        Assert.Contains("look_at_game", names);
-        Assert.Contains("await_visual_event", names);
+        Assert.DoesNotContain("look_at_game", names);
+        Assert.DoesNotContain("await_visual_event", names);
         Assert.Contains("visual_status", names);
         Assert.Contains("start_expedition", names);
         Assert.Contains("stop_expedition", names);

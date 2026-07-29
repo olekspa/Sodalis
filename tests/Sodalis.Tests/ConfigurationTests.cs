@@ -5,17 +5,16 @@ namespace Sodalis.Tests;
 public sealed class ConfigurationTests
 {
     [Fact]
-    public void DefaultsFavorFastButNonInterruptingVisualTurns()
+    public void DefaultsFavorOwnedVoiceAndOnDemandVisualCapture()
     {
         var settings = new AppSettings();
 
-        Assert.Equal(2.0, settings.AnalysisFramesPerSecond);
-        Assert.Equal(20, settings.BaselineCaptureSeconds);
-        Assert.Equal(10, settings.AutomaticCooldownSeconds);
-        Assert.Equal(8, settings.NativeVoicePulseMinimumSeconds);
-        Assert.Equal(18, settings.NativeVoicePulseMaximumSeconds);
+        Assert.Equal(8, settings.OwnedVoiceHeartbeatMinimumSeconds);
+        Assert.Equal(18, settings.OwnedVoiceHeartbeatMaximumSeconds);
         Assert.Equal(24, settings.OwnedVoiceHeartbeatHardMaximumSeconds);
-        Assert.Equal(1000, settings.NativeVoiceQuietMilliseconds);
+        Assert.Equal(1000, settings.OwnedVoiceQuietMilliseconds);
+        Assert.Equal("Windows default", settings.OwnedVoicePhysicalMicrophoneContains);
+        Assert.Equal(0.025, settings.OwnedVoiceMicrophoneActivityThreshold);
         Assert.Equal(45, settings.OwnedVoiceActiveConversationWindowSeconds);
         Assert.Equal(3, settings.OwnedVoiceActiveConversationUtterances);
         Assert.Equal(3000, settings.OwnedVoiceActiveQuietMilliseconds);

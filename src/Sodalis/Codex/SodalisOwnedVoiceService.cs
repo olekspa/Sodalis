@@ -218,11 +218,11 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         }
         _sessionSummaryStore = new OwnedVoiceSessionSummaryStore(paths, settings);
         _heartbeatScheduler = new ProactiveHeartbeatScheduler(
-            TimeSpan.FromSeconds(settings.NativeVoicePulseMinimumSeconds),
-            TimeSpan.FromSeconds(settings.NativeVoicePulseMaximumSeconds),
+            TimeSpan.FromSeconds(settings.OwnedVoiceHeartbeatMinimumSeconds),
+            TimeSpan.FromSeconds(settings.OwnedVoiceHeartbeatMaximumSeconds),
             TimeSpan.FromSeconds(
                 settings.OwnedVoiceHeartbeatHardMaximumSeconds),
-            TimeSpan.FromMilliseconds(settings.NativeVoiceQuietMilliseconds),
+            TimeSpan.FromMilliseconds(settings.OwnedVoiceQuietMilliseconds),
             _random.Next);
         _log.MessageWritten += OnLogMessageWritten;
         _lastConversationalActivityAt = DateTimeOffset.UtcNow;
@@ -375,7 +375,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             }
 
             var microphoneNumber = FindWaveInDevice(
-                _settings.NativeVoicePhysicalMicrophoneContains,
+                _settings.OwnedVoicePhysicalMicrophoneContains,
                 out var microphoneName);
             const string playbackName = "Windows default playback (WebRTC)";
             var codexExecutable = CodexAppServerClient.LocateExecutable(
@@ -802,7 +802,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 Volatile.Read(ref _travelerSpeaking) != 0
                     ? "traveler-speaking"
                     : Volatile.Read(ref _microphonePeak)
-                        >= _settings.NativeVoiceMicrophoneActivityThreshold
+                        >= _settings.OwnedVoiceMicrophoneActivityThreshold
                         ? "microphone-active"
                     : IsVoiceOutputActive()
                         ? "voice-output"
@@ -2402,7 +2402,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         var inputDecision = _groundedSpeechInputGate.Process(
             chunk,
             peak,
-            _settings.NativeVoiceMicrophoneActivityThreshold,
+            _settings.OwnedVoiceMicrophoneActivityThreshold,
             DateTimeOffset.UtcNow,
             TimeSpan.FromMilliseconds(
                 _settings.OwnedVoiceGroundedBargeInHoldMilliseconds));
@@ -2442,7 +2442,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 "Sustained traveler speech opened grounded-response barge-in.");
         }
 
-        if (peak >= _settings.NativeVoiceMicrophoneActivityThreshold)
+        if (peak >= _settings.OwnedVoiceMicrophoneActivityThreshold)
         {
             _lastConversationalActivityAt = DateTimeOffset.UtcNow;
             Interlocked.Exchange(ref _microphoneBargeInActive, 1);

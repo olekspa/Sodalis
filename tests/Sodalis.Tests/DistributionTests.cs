@@ -16,6 +16,35 @@ public sealed class DistributionTests
         Assert.DoesNotContain(".CODEX_Projects", settings, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(@":\Games\", settings, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("CORSAIR", settings, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("VB-CABLE", settings, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("CABLE Input", settings, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("nativeVoice", settings, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void LegacyVirtualAudioAndPassiveHotkeyPathsAreNotShipped()
+    {
+        Assert.False(
+            File.Exists(
+                Path.Combine(
+                    _root,
+                    "src",
+                    "Sodalis",
+                    "Audio",
+                    "NativeVoicePulseService.cs")));
+        Assert.False(
+            File.Exists(
+                Path.Combine(
+                    _root,
+                    "src",
+                    "Sodalis",
+                    "Tray",
+                    "GlobalHotkeyWindow.cs")));
+
+        var readme = File.ReadAllText(Path.Combine(_root, "README.md"));
+        Assert.DoesNotContain("VB-CABLE", readme, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Ctrl+Shift+F9", readme, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("investigate", readme, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -44,6 +73,22 @@ public sealed class DistributionTests
         Assert.Contains(@"Programs\Sodalis\current", launcher);
         Assert.DoesNotContain(_root, marketplace);
         Assert.DoesNotContain(_root, launcher);
+    }
+
+    [Fact]
+    public void ChatGptInstallationRunbookDefinesSafeAgentCompletion()
+    {
+        var guide = File.ReadAllText(
+            Path.Combine(_root, "INSTALL_WITH_CHATGPT.md"));
+
+        Assert.Contains("SHA256SUMS.txt", guide);
+        Assert.Contains("codex plugin marketplace add olekspa/Sodalis", guide);
+        Assert.Contains("Adding a marketplace is not proof", guide);
+        Assert.Contains("start_expedition", guide);
+        Assert.Contains("stop_expedition", guide);
+        Assert.Contains("Do not request", guide, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("OpenAI API key", guide);
+        Assert.Contains("Never report installation", guide);
     }
 
     private static string InstallerDeleteSection(string installer)

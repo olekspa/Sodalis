@@ -37,6 +37,7 @@ Source: "{#SourceRoot}\artifacts\sodalis\*"; DestDir: "{localappdata}\Programs\S
 Source: "{#SourceRoot}\outer-wilds-telemetry\artifacts\package\*"; DestDir: "{userappdata}\OuterWildsModManager\OWML\Mods\Sodalis.OuterWildsTelemetry"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceRoot}\outer-wilds-telemetry\default-config.json"; DestDir: "{userappdata}\OuterWildsModManager\OWML\Mods\Sodalis.OuterWildsTelemetry"; DestName: "config.json"; Flags: onlyifdoesntexist
 Source: "{#SourceRoot}\LICENSE"; DestDir: "{app}"
+Source: "{#SourceRoot}\INSTALL_WITH_CHATGPT.md"; DestDir: "{app}"
 Source: "{#SourceRoot}\PRIVACY.md"; DestDir: "{app}"
 Source: "{#SourceRoot}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"
 

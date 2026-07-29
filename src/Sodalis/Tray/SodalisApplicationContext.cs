@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Drawing;
-using Sodalis.Audio;
 using Sodalis.Capture;
 using Sodalis.Codex;
 using Sodalis.Configuration;
@@ -15,64 +14,42 @@ public sealed class SodalisApplicationContext : ApplicationContext
     private readonly AppPaths _paths;
     private readonly CaptureCoordinator _coordinator;
     private readonly CompanionPipeServer _pipeServer;
-    private readonly NativeVoicePulseService _nativeVoicePulse;
     private readonly SodalisOwnedVoiceService _ownedVoice;
     private readonly ExpeditionRuntimeCoordinator _expeditionRuntime;
     private readonly OuterWildsTelemetryClient _telemetry;
     private readonly AppLog _log;
-    private readonly bool _telemetryOnlyVisualMode;
     private readonly NotifyIcon _notifyIcon;
-    private readonly ToolStripMenuItem _pauseItem;
-    private readonly ToolStripMenuItem _voicePulseItem;
-    private readonly ToolStripMenuItem _testVoicePulseItem;
     private readonly ToolStripMenuItem _ownedVoiceItem;
     private readonly ToolStripMenuItem _pushOwnedTelemetryItem;
-    private readonly GlobalHotkeyWindow? _hotkey;
     private bool _disposed;
 
     public SodalisApplicationContext(
         AppPaths paths,
         CaptureCoordinator coordinator,
         CompanionPipeServer pipeServer,
-        NativeVoicePulseService nativeVoicePulse,
         SodalisOwnedVoiceService ownedVoice,
         ExpeditionRuntimeCoordinator expeditionRuntime,
         OuterWildsTelemetryClient telemetry,
         AppLog log,
-        bool background,
-        bool startNativeVoicePulse,
-        bool telemetryOnlyVisualMode)
+        bool background)
     {
         _paths = paths;
         _coordinator = coordinator;
         _pipeServer = pipeServer;
-        _nativeVoicePulse = nativeVoicePulse;
         _ownedVoice = ownedVoice;
         _expeditionRuntime = expeditionRuntime;
         _telemetry = telemetry;
         _log = log;
-        _telemetryOnlyVisualMode = telemetryOnlyVisualMode;
         _pipeServer.ShutdownRequested += OnShutdownRequested;
 
         var menu = new ContextMenuStrip();
         var statusItem = menu.Items.Add("Visual status");
         statusItem.Click += (_, _) => ShowStatus();
-        var captureItem = menu.Items.Add("Capture now (Ctrl+Shift+F9)");
-        captureItem.Click += async (_, _) => await CaptureNowAsync("tray-menu");
-        captureItem.Enabled = !telemetryOnlyVisualMode;
-        _pauseItem = new ToolStripMenuItem("Pause watcher");
-        _pauseItem.Click += (_, _) => TogglePause();
-        _pauseItem.Enabled = !telemetryOnlyVisualMode;
-        menu.Items.Add(_pauseItem);
+        var captureItem = menu.Items.Add("Capture diagnostic frame now");
+        captureItem.Click += async (_, _) => await CaptureNowAsync("tray-diagnostic");
         var folderItem = menu.Items.Add("Open screenshot folder");
         folderItem.Click += (_, _) => OpenFrameFolder();
         menu.Items.Add(new ToolStripSeparator());
-        _voicePulseItem = new ToolStripMenuItem("Start native Voice pulse");
-        _voicePulseItem.Click += async (_, _) => await ToggleNativeVoicePulseAsync();
-        menu.Items.Add(_voicePulseItem);
-        _testVoicePulseItem = new ToolStripMenuItem("Test native Voice pulse now");
-        _testVoicePulseItem.Click += async (_, _) => await TestNativeVoicePulseAsync();
-        menu.Items.Add(_testVoicePulseItem);
         _ownedVoiceItem = new ToolStripMenuItem("Start Sodalis-owned Voice");
         _ownedVoiceItem.Click += async (_, _) => await ToggleOwnedVoiceAsync();
         menu.Items.Add(_ownedVoiceItem);
@@ -97,53 +74,18 @@ public sealed class SodalisApplicationContext : ApplicationContext
         };
         _notifyIcon.DoubleClick += (_, _) => ShowStatus();
 
-        try
-        {
-            if (!telemetryOnlyVisualMode)
-            {
-                _hotkey = new GlobalHotkeyWindow();
-                _hotkey.Pressed +=
-                    async (_, _) => await CaptureNowAsync("manual-hotkey");
-            }
-        }
-        catch (InvalidOperationException exception)
-        {
-            _log.Warning(exception.Message);
-        }
-
-        if (!telemetryOnlyVisualMode)
-        {
-            _coordinator.Start();
-        }
-        else
-        {
-            _log.Info(
-                "Passive screenshot watcher disabled; live telemetry owns "
-                + "ordinary game-state awareness and screenshots are captured "
-                + "only for investigate turns.");
-        }
+        _log.Info(
+            "Screenshot capture is on demand only; owned Voice captures a frame "
+            + "for investigate turns and the tray can capture diagnostics.");
 
         _pipeServer.Start();
-        if (startNativeVoicePulse && !telemetryOnlyVisualMode)
-        {
-            try
-            {
-                _nativeVoicePulse.Start();
-            }
-            catch (Exception exception)
-            {
-                _log.Warning($"Native Voice pulse did not start: {exception.Message}");
-            }
-        }
-
-        RefreshNativeVoicePulseMenu();
         RefreshOwnedVoiceMenu();
         if (!background)
         {
             _notifyIcon.ShowBalloonTip(
                 4000,
                 "Sodalis is listening",
-                "Start Outer Wilds in borderless mode. Ctrl+Shift+F9 marks the current view.",
+                "Start Outer Wilds in borderless mode, then start Sodalis-owned Voice.",
                 ToolTipIcon.Info);
         }
 
@@ -159,10 +101,8 @@ public sealed class SodalisApplicationContext : ApplicationContext
             _disposed = true;
             _pipeServer.ShutdownRequested -= OnShutdownRequested;
             _notifyIcon.Visible = false;
-            _hotkey?.Dispose();
             _ownedVoice.DisposeAsync().AsTask().GetAwaiter().GetResult();
             _telemetry.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            _nativeVoicePulse.DisposeAsync().AsTask().GetAwaiter().GetResult();
             _pipeServer.DisposeAsync().AsTask().GetAwaiter().GetResult();
             _coordinator.DisposeAsync().AsTask().GetAwaiter().GetResult();
             _notifyIcon.Dispose();
@@ -235,7 +175,7 @@ public sealed class SodalisApplicationContext : ApplicationContext
     {
         try
         {
-            var frame = await _coordinator.MarkVisualEventAsync(trigger);
+            var frame = await _coordinator.CaptureNowAsync(trigger);
             _notifyIcon.ShowBalloonTip(
                 2200,
                 "Visual event marked",
@@ -253,20 +193,9 @@ public sealed class SodalisApplicationContext : ApplicationContext
         }
     }
 
-    private void TogglePause()
-    {
-        var paused = !_coordinator.IsPaused;
-        _coordinator.SetPaused(paused);
-        _pauseItem.Text = paused ? "Resume watcher" : "Pause watcher";
-        _notifyIcon.Text = paused
-            ? "Sodalis — visual watcher paused"
-            : "Sodalis — Outer Wilds visual companion";
-    }
-
     private void ShowStatus()
     {
         var status = _coordinator.GetStatus();
-        var voicePulse = _nativeVoicePulse.GetStatus();
         var ownedVoice = _ownedVoice.GetStatus();
         var telemetry = _telemetry.GetTelemetryStatus();
         var message = status.GameFound
@@ -276,18 +205,13 @@ public sealed class SodalisApplicationContext : ApplicationContext
                 + $"Last analyzed: {FormatTime(status.LastAnalyzedAt)}\n"
                 + $"Last selected: {FormatTime(status.LastSelectedAt)}\n"
                 + $"Scene confidence: {status.LastSceneConfidence:F3}\n"
-                + $"Paused: {status.Paused}\n"
                 + $"Black frame: {status.LastFrameBlack}\n"
                 + $"Stale: {status.LastFrameStale}\n\n"
-                + FormatNativeVoicePulseStatus(voicePulse)
-                + "\n\n"
                 + FormatOwnedVoiceStatus(ownedVoice)
                 + "\n\n"
                 + FormatTelemetryStatus(telemetry)
-            : $"Outer Wilds: not found\nPaused: {status.Paused}\n"
+            : "Outer Wilds: not found\n"
                 + $"Last error: {status.LastError ?? "None"}\n\n"
-                + FormatNativeVoicePulseStatus(voicePulse)
-                + "\n\n"
                 + FormatOwnedVoiceStatus(ownedVoice)
                 + "\n\n"
                 + FormatTelemetryStatus(telemetry);
@@ -309,108 +233,6 @@ public sealed class SodalisApplicationContext : ApplicationContext
                 UseShellExecute = true,
             });
     }
-
-    private async Task ToggleNativeVoicePulseAsync()
-    {
-        if (_telemetryOnlyVisualMode)
-        {
-            MessageBox.Show(
-                "Native screenshot pulses are disabled while telemetry-first "
-                + "mode is active. Use Sodalis-owned Voice; say investigate "
-                + "for the one screenshot-backed mode.",
-                "Sodalis telemetry-first mode",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
-            return;
-        }
-
-        try
-        {
-            if (_nativeVoicePulse.GetStatus().Running)
-            {
-                await _nativeVoicePulse.StopAsync();
-            }
-            else
-            {
-                if (_ownedVoice.GetStatus().Running)
-                {
-                    await _ownedVoice.StopAsync();
-                }
-
-                _nativeVoicePulse.Start();
-            }
-        }
-        catch (Exception exception)
-        {
-            _log.Warning($"Native Voice pulse toggle failed: {exception.Message}");
-            MessageBox.Show(
-                exception.Message,
-                "Native Voice pulse",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
-        }
-        finally
-        {
-            RefreshNativeVoicePulseMenu();
-            RefreshOwnedVoiceMenu();
-        }
-    }
-
-    private async Task TestNativeVoicePulseAsync()
-    {
-        if (_telemetryOnlyVisualMode)
-        {
-            return;
-        }
-
-        try
-        {
-            await _nativeVoicePulse.TriggerNowAsync();
-            _notifyIcon.ShowBalloonTip(
-                2200,
-                "Native Voice pulse sent",
-                "The private wake phrase and a fresh game frame are ready.",
-                ToolTipIcon.Info);
-        }
-        catch (Exception exception)
-        {
-            _log.Warning($"Native Voice pulse test failed: {exception.Message}");
-            MessageBox.Show(
-                exception.Message,
-                "Native Voice pulse test",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
-        }
-        finally
-        {
-            RefreshNativeVoicePulseMenu();
-        }
-    }
-
-    private void RefreshNativeVoicePulseMenu()
-    {
-        _nativeVoicePulse.RefreshSupportStatus();
-        var status = _nativeVoicePulse.GetStatus();
-        _voicePulseItem.Text = status.Running
-            ? "Stop native Voice pulse"
-            : _telemetryOnlyVisualMode
-                ? "Native Voice pulse (disabled by telemetry-first mode)"
-            : status.Supported
-                ? "Start native Voice pulse"
-                : "Native Voice pulse (install VB-CABLE)";
-        _voicePulseItem.Enabled =
-            !_telemetryOnlyVisualMode && (status.Running || status.Supported);
-        _testVoicePulseItem.Enabled =
-            !_telemetryOnlyVisualMode && status.Running;
-    }
-
-    private static string FormatNativeVoicePulseStatus(NativeVoicePulseStatus status) =>
-        $"Native Voice pulse: {(status.Running ? "running" : status.Supported ? "ready" : "unavailable")}\n"
-        + $"Microphone relay: {status.Microphone ?? "not found"}\n"
-        + $"Virtual cable: {status.CablePlayback ?? "not found"}\n"
-        + $"Last pulse: {FormatTime(status.LastPulseAt)}\n"
-        + $"Next eligible pulse: {FormatTime(status.NextPulseAt)}\n"
-        + $"Pulse error: {status.LastError ?? "None"}";
 
     private async Task ToggleOwnedVoiceAsync()
     {
@@ -450,7 +272,6 @@ public sealed class SodalisApplicationContext : ApplicationContext
         finally
         {
             RefreshOwnedVoiceMenu();
-            RefreshNativeVoicePulseMenu();
         }
     }
 

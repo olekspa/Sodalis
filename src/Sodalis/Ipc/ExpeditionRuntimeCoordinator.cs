@@ -1,4 +1,3 @@
-using Sodalis.Audio;
 using Sodalis.Capture;
 using Sodalis.Codex;
 using Sodalis.Configuration;
@@ -12,7 +11,6 @@ public sealed class ExpeditionRuntimeCoordinator
 {
     private readonly AppSettings _settings;
     private readonly GameWindowController _gameWindowController;
-    private readonly NativeVoicePulseService _nativeVoicePulse;
     private readonly SodalisOwnedVoiceService _ownedVoice;
     private readonly OuterWildsTelemetryClient _telemetry;
     private readonly AppLog _log;
@@ -24,14 +22,12 @@ public sealed class ExpeditionRuntimeCoordinator
     public ExpeditionRuntimeCoordinator(
         AppSettings settings,
         GameWindowController gameWindowController,
-        NativeVoicePulseService nativeVoicePulse,
         SodalisOwnedVoiceService ownedVoice,
         OuterWildsTelemetryClient telemetry,
         AppLog log)
     {
         _settings = settings;
         _gameWindowController = gameWindowController;
-        _nativeVoicePulse = nativeVoicePulse;
         _ownedVoice = ownedVoice;
         _telemetry = telemetry;
         _log = log;
@@ -79,34 +75,16 @@ public sealed class ExpeditionRuntimeCoordinator
                 + "and the active player profile before owned Voice starts.");
             var telemetry = await WaitForTelemetryAsync(startupToken);
             var priorVoice = _ownedVoice.GetStatus();
-            if (_nativeVoicePulse.GetStatus().Running)
-            {
-                await _nativeVoicePulse.StopAsync();
-            }
-
-            try
-            {
-                // The coordinator already proved that the game window is ready.
-                // Repeating the full game startup wait here can strand the command
-                // behind a transient window transition and prevent stop from
-                // acquiring the lifecycle gate.
-                await _ownedVoice.StartAsync(
-                    ensureGameWindow: false,
-                    startupToken);
-            }
-            catch
-            {
-                TryStartNativeFallback();
-                throw;
-            }
+            // The coordinator already proved that the game window is ready.
+            // Repeating the full game startup wait here can strand the command
+            // behind a transient window transition and prevent stop from
+            // acquiring the lifecycle gate.
+            await _ownedVoice.StartAsync(
+                ensureGameWindow: false,
+                startupToken);
 
             var voice = _ownedVoice.GetStatus();
             var ok = voice.Running;
-            if (!ok)
-            {
-                TryStartNativeFallback();
-            }
-
             var message = ok
                 ? voice.LastVisualTurnAt is not null
                     ? BuildReadyMessage(
@@ -149,17 +127,12 @@ public sealed class ExpeditionRuntimeCoordinator
     public bool IsOwnedVoiceRunning => _ownedVoice.GetStatus().Running;
 
     public async Task StopOwnedVoiceAsync(
-        bool startNativeFallback = true,
         CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
         try
         {
             await _ownedVoice.StopAsync();
-            if (startNativeFallback)
-            {
-                TryStartNativeFallback();
-            }
         }
         finally
         {
@@ -176,7 +149,6 @@ public sealed class ExpeditionRuntimeCoordinator
         {
             Interlocked.Exchange(ref _expeditionActive, 0);
             var ownedVoiceStopped = false;
-            var nativeVoiceStopped = false;
             var errors = new List<string>();
             try
             {
@@ -187,17 +159,6 @@ public sealed class ExpeditionRuntimeCoordinator
             {
                 errors.Add($"owned Voice: {exception.Message}");
                 _log.Warning($"Could not stop owned Voice cleanly: {exception.Message}");
-            }
-
-            try
-            {
-                await _nativeVoicePulse.StopAsync();
-                nativeVoiceStopped = true;
-            }
-            catch (Exception exception)
-            {
-                errors.Add($"native pulse: {exception.Message}");
-                _log.Warning($"Could not stop native Voice pulse cleanly: {exception.Message}");
             }
 
             GameStopStatus game;
@@ -220,7 +181,6 @@ public sealed class ExpeditionRuntimeCoordinator
             }
 
             var ok = ownedVoiceStopped
-                && nativeVoiceStopped
                 && game.Closed
                 && game.LauncherClosed;
             var message = errors.Count == 0
@@ -231,7 +191,6 @@ public sealed class ExpeditionRuntimeCoordinator
             return new ExpeditionStopStatus(
                 ok,
                 ownedVoiceStopped,
-                nativeVoiceStopped,
                 game.WasRunning,
                 game.Closed,
                 game.ForceClosed,
@@ -343,29 +302,6 @@ public sealed class ExpeditionRuntimeCoordinator
         CancellationToken cancellationToken = default) =>
         _ownedVoice.NotifyVisualUnavailableAsync(reason, cancellationToken);
 
-    private void TryStartNativeFallback()
-    {
-        if (!_settings.NativeVoicePulseEnabled
-            || _nativeVoicePulse.GetStatus().Running)
-        {
-            return;
-        }
-
-        try
-        {
-            _nativeVoicePulse.RefreshSupportStatus();
-            if (_nativeVoicePulse.GetStatus().Supported)
-            {
-                _nativeVoicePulse.Start();
-            }
-        }
-        catch (Exception exception)
-        {
-            _log.Warning(
-                $"Could not restore the native Voice fallback: {exception.Message}");
-        }
-    }
-
     private void OnOwnedVoiceUnexpectedlyStopped(
         object? sender,
         OwnedVoiceUnexpectedlyStoppedEventArgs eventArgs)
@@ -397,11 +333,6 @@ public sealed class ExpeditionRuntimeCoordinator
                     await _ownedVoice.StartAsync();
                     if (_ownedVoice.GetStatus().Running)
                     {
-                        if (_nativeVoicePulse.GetStatus().Running)
-                        {
-                            await _nativeVoicePulse.StopAsync();
-                        }
-
                         _log.Info(
                             "Sodalis-owned Voice recovered automatically after "
                             + $"an unexpected realtime disconnect (attempt {attempt}).");
@@ -416,10 +347,8 @@ public sealed class ExpeditionRuntimeCoordinator
                 }
             }
 
-            TryStartNativeFallback();
             _log.Warning(
-                "Sodalis-owned Voice could not reconnect after two attempts; "
-                + "native Voice fallback was restored when available: "
+                "Sodalis-owned Voice could not reconnect after two attempts: "
                 + reason);
         }
         finally
