@@ -95,7 +95,7 @@ public sealed class OwnedVoiceCoordinationTests
             look.Model,
             look.ReasoningEffort,
             look.ImageDetail));
-        Assert.Equal(("gpt-5.6-sol", "medium", "high"), (
+        Assert.Equal(("gpt-5.6-sol", "low", "high"), (
             investigate.Model,
             investigate.ReasoningEffort,
             investigate.ImageDetail));
@@ -104,6 +104,9 @@ public sealed class OwnedVoiceCoordinationTests
         Assert.Equal(TimeSpan.FromSeconds(90), investigate.Deadline);
         Assert.Equal((25, 55), (heartbeat.MinimumWords, heartbeat.MaximumWords));
         Assert.Equal((25, 60), (look.MinimumWords, look.MaximumWords));
+        Assert.Equal(
+            (70, 100),
+            (investigate.MinimumWords, investigate.MaximumWords));
     }
 
     [Theory]

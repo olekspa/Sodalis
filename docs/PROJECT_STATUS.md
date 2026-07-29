@@ -29,7 +29,7 @@ when both executable paths are valid. Steam and Epic discovery remain
 fallbacks. Invalid saved paths reopen setup, and file-picker failures are shown
 inside the wizard rather than crashing the tray.
 
-The current Debug and Release suites pass 235 tests. The corrected self-contained
+The current Debug and Release suites pass 260 tests. The corrected self-contained
 artifact is published at `artifacts\sodalis\Sodalis.exe`; live gameplay
 acceptance of the new greeting and cockpit suppression remains pending.
 
@@ -52,11 +52,18 @@ fresh high-detail screenshot and enters the grounded image path.
 
 `investigate` is now the sole visual-analysis command and has provisional as
 well as final priority. Incremental ASR fragments such as `inves…` reserve the
-investigation floor early, mute/suppress competing realtime output, and preempt
-automatic turns. The accepted long-form turn combines the frozen screenshot,
+investigation floor early, immediately mute/suppress competing realtime output,
+and preempt automatic turns. A stabilized provisional exact-word match starts
+filler ahead of unrelated realtime playback. Filler re-mutes output after each
+completed beat so queued realtime continuation drains silently, and it keeps
+exclusive audible priority until the grounded answer takes over. The accepted
+long-form turn combines the frozen screenshot,
 capture-aligned telemetry, recent conversation, confirmed progress, open
-threads, focused DLC lore/wiki/walkthrough excerpts, and the complete private
-corpus. Realtime is explicitly forbidden from acknowledging the command or
+threads, and at most five focused lore/wiki/walkthrough excerpts selected from
+the exact location, transcript, and current objective. Retrieval is DLC-only on
+the Stranger or in the simulation, base-game-only at recognized ordinary
+locations, and mixed when location is ambiguous. The complete private corpus is
+not injected. Realtime is explicitly forbidden from acknowledging the command or
 complaining about visual access; only the grounded answer is spoken.
 
 The tray has no passive screenshot watcher, global visual hotkey, or virtual
@@ -126,7 +133,7 @@ The project deliberately uses the existing Codex desktop login and Voice capabil
 - `Sodalis.exe tray` locates the Outer Wilds window.
 - The default `desktop` backend uses border-free visible-desktop BitBlt cropped to the game rectangle.
 - Analysis samples one downscaled frame every five seconds.
-- Selected JPEGs use a configurable long edge, currently 2048 pixels by default; fine-evidence requests still use high multimodal detail.
+- Selected JPEGs use a configurable long edge, currently 1600 pixels by default; fine-evidence requests still use high multimodal detail.
 - Stability, black-frame, duplicate, motion, baseline, and cooldown checks reduce useless frames.
 - The ring buffer defaults to eight images with automatic expiry.
 
@@ -171,7 +178,7 @@ The personality system intentionally uses several small layers:
 | Capability | Status | Current evidence |
 |---|---|---|
 | Border-free visible game capture | Implemented | Desktop backend initializes without Windows Graphics Capture; native capture tests pass. |
-| Configurable frame retention | Implemented | Current default is a 2048-pixel long edge; delivered frames receive separate bounded diagnostic retention. |
+| Configurable frame retention | Implemented | Current default is a 1600-pixel long edge; delivered frames receive separate bounded diagnostic retention. |
 | On-demand investigation capture | Implemented and live-tested | Owned Voice captured and delivered investigation frames during gameplay. |
 | Owned Voice autonomous visual turn | Implemented and transport-tested | Release smoke test completed image → Codex response → realtime speech with existing login. |
 | Quiet-floor interruption prevention | Implemented | Owned Voice monitors traveler input and Sol output before starting a telemetry-driven turn. |

@@ -36,7 +36,7 @@ Frames stay in a small local ring buffer. They leave the machine only when suppl
 - Fresh telemetry injected into ordinary realtime turns at speech start and
   important events, without routing every utterance through image analysis.
 - Optional Windows Graphics Capture for systems where its colored border is acceptable.
-- On-demand frames with a configurable long edge (2048 pixels by default), black-frame detection, and a tiny downsampled fingerprint for comparison.
+- On-demand frames with a configurable long edge (1600 pixels by default), black-frame detection, and a tiny downsampled fingerprint for comparison.
 - A tray process with status, diagnostic capture-now, owned-Voice, frame-folder, profile-reset, and exit controls.
 - A current-user named-pipe bridge between the tray and Codex-launched MCP process.
 - Screenshot capture retained for owned-Voice investigation and tray diagnostics; ordinary phrases and heartbeats remain telemetry-only.
@@ -123,7 +123,7 @@ Runtime data is stored under:
   events.jsonl
 ```
 
-The ordinary ring buffer defaults to eight JPEGs, a 2048-pixel maximum long edge, a center crop covering 56% of the width and 78% of the height, and a 90-minute TTL. The crop removes the suit HUD from both scene comparison and model input. Visual frames actually handed to Voice are copied into a separate 32-frame, six-hour diagnostic buffer with transcript-free metadata. Completed sessions also write a bounded aggregate JSON summary containing turn counts, latency percentiles, proactive completion and cancellation counts, style corrections, duplicate suppression, capture failures, and delivered-frame references.
+The ordinary ring buffer defaults to eight JPEGs, a 1600-pixel maximum long edge, a center crop covering 56% of the width and 78% of the height, and a 90-minute TTL. The crop removes the suit HUD from both scene comparison and model input. Visual frames actually handed to Voice are copied into a separate 32-frame, six-hour diagnostic buffer with transcript-free metadata. Completed sessions also write a bounded aggregate JSON summary containing turn counts, latency percentiles, proactive completion and cancellation counts, style corrections, duplicate suppression, capture failures, and delivered-frame references.
 
 The default `desktop` backend does not create Windows' yellow capture indicator, but the game must remain visible and unobscured. The optional `windows-graphics-capture` backend may display a colored Windows outline because this is an unpackaged executable.
 

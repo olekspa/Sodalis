@@ -16,6 +16,13 @@ public enum LoreDetail
     Deep,
 }
 
+public enum LoreRetrievalScope
+{
+    Mixed,
+    DlcOnly,
+    BaseGameOnly,
+}
+
 public sealed record LoreSection(
     string Heading,
     string Content,
@@ -71,7 +78,7 @@ public sealed partial class LoreIndex
         ExpeditionProgress progress,
         int maximumResults = 3,
         LoreDetail detail = LoreDetail.Brief,
-        bool dlcOnly = false)
+        LoreRetrievalScope scope = LoreRetrievalScope.Mixed)
     {
         if (string.IsNullOrWhiteSpace(query))
         {
@@ -92,7 +99,12 @@ public sealed partial class LoreIndex
             })
             .Where(candidate =>
                 candidate.Score > 0
-                && (!dlcOnly || candidate.Section.IsDlc))
+                && scope switch
+                {
+                    LoreRetrievalScope.DlcOnly => candidate.Section.IsDlc,
+                    LoreRetrievalScope.BaseGameOnly => !candidate.Section.IsDlc,
+                    _ => true,
+                })
             .OrderByDescending(static candidate => candidate.Score)
             .ThenBy(static candidate => candidate.Section.StartLine)
             .Take(Math.Clamp(maximumResults, 1, 5))

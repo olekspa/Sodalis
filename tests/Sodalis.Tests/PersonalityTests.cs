@@ -33,8 +33,8 @@ public sealed class PersonalityTests
                 item.Text.Split(
                     ' ',
                     StringSplitOptions.RemoveEmptyEntries).Length,
-                8,
-                24));
+                2,
+                8));
         Assert.All(
             investigation.Concat(visual),
             item =>
@@ -52,6 +52,30 @@ public sealed class PersonalityTests
                     item.Text,
                     StringComparison.OrdinalIgnoreCase);
                 Assert.False(string.IsNullOrWhiteSpace(item.OpeningKey));
+            });
+        Assert.All(
+            investigation,
+            item =>
+            {
+                foreach (var groundedClaim in new[]
+                {
+                    "answer",
+                    "detail",
+                    "evidence",
+                    "feed",
+                    "image",
+                    "mystery",
+                    "possibility",
+                    "screen",
+                    "theory",
+                    "trouble",
+                })
+                {
+                    Assert.DoesNotContain(
+                        groundedClaim,
+                        item.Text,
+                        StringComparison.OrdinalIgnoreCase);
+                }
             });
     }
 
@@ -109,8 +133,8 @@ public sealed class PersonalityTests
                     beat.Text.Split(
                         ' ',
                         StringSplitOptions.RemoveEmptyEntries).Length,
-                    5,
-                    12);
+                    1,
+                    6);
                 Assert.InRange(
                     beat.DelayBefore,
                     TimeSpan.FromMilliseconds(200),
@@ -128,6 +152,25 @@ public sealed class PersonalityTests
                     "processing",
                     beat.Text,
                     StringComparison.OrdinalIgnoreCase);
+                foreach (var groundedClaim in new[]
+                {
+                    "answer",
+                    "detail",
+                    "evidence",
+                    "feed",
+                    "image",
+                    "mystery",
+                    "possibility",
+                    "screen",
+                    "theory",
+                    "trouble",
+                })
+                {
+                    Assert.DoesNotContain(
+                        groundedClaim,
+                        beat.Text,
+                        StringComparison.OrdinalIgnoreCase);
+                }
             });
     }
 
@@ -273,7 +316,7 @@ public sealed class PersonalityTests
             "Let's investigate this.");
 
         Assert.Contains("explicit INVESTIGATE turn", prompt);
-        Assert.Contains("100 to 150 useful words", prompt);
+        Assert.Contains("70 to 100 useful words", prompt);
         Assert.Contains("one subtle observation-level nudge", prompt);
         Assert.Contains("Never provide", prompt);
         Assert.Contains("anything already confirmed", prompt);

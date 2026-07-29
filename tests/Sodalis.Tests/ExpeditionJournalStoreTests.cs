@@ -9,6 +9,26 @@ public sealed class ExpeditionJournalStoreTests : IDisposable
         Path.Combine(Path.GetTempPath(), $"sodalis-journal-tests-{Guid.NewGuid():N}");
 
     [Fact]
+    public async Task LoadUsesLegacyContinuityUntilProfileResolves()
+    {
+        Directory.CreateDirectory(_temporaryDirectory);
+        var paths = new AppPaths(_temporaryDirectory, _temporaryDirectory);
+        await File.WriteAllTextAsync(
+            paths.LegacyJournalFile,
+            """
+            {"id":"legacy","kind":"next-step","title":"Return to the archive","details":"Continue the raft-transition investigation.","location":"The Stranger","status":"open","tags":[],"recordedAt":"2026-07-29T00:00:00Z"}
+
+            """);
+
+        var briefing = await new ExpeditionJournalStore(paths)
+            .LoadBriefingAsync();
+
+        Assert.False(paths.HasActiveProfile);
+        Assert.Equal(1, briefing.TotalEntries);
+        Assert.Equal("Return to the archive", briefing.OpenThreads.Single().Title);
+    }
+
+    [Fact]
     public async Task JournalPersistsChronologicallyAndRestoresOpenThreads()
     {
         Directory.CreateDirectory(_temporaryDirectory);

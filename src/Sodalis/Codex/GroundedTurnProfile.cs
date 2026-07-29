@@ -65,8 +65,8 @@ public sealed record GroundedTurnProfile(
                 12,
                 TimeSpan.FromSeconds(
                     settings.OwnedVoiceInvestigationDeadlineSeconds),
-                100,
-                150),
+                70,
+                100),
             GroundedTurnMode.Startup => new(
                 mode,
                 "startup telemetry",

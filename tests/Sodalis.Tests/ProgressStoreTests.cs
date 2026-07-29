@@ -11,6 +11,30 @@ public sealed class ProgressStoreTests : IDisposable
         Path.Combine(Path.GetTempPath(), $"sodalis-tests-{Guid.NewGuid():N}");
 
     [Fact]
+    public async Task LoadUsesLegacyContinuityUntilProfileResolves()
+    {
+        Directory.CreateDirectory(_temporaryDirectory);
+        var paths = new AppPaths(_temporaryDirectory, _temporaryDirectory);
+        await File.WriteAllTextAsync(
+            paths.LegacyProgressFile,
+            """
+            {
+              "schemaVersion": 2,
+              "campaignState": "Base game complete; investigating the Stranger.",
+              "discoveries": [],
+              "companionMemories": []
+            }
+            """);
+
+        var progress = await new ExpeditionProgressStore(paths).LoadAsync();
+
+        Assert.False(paths.HasActiveProfile);
+        Assert.Equal(
+            "Base game complete; investigating the Stranger.",
+            progress.CampaignState);
+    }
+
+    [Fact]
     public async Task RecordDiscoveryPersistsAndUpdatesIdempotently()
     {
         Directory.CreateDirectory(_temporaryDirectory);

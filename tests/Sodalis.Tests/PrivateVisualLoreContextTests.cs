@@ -13,15 +13,16 @@ public sealed class PrivateVisualLoreContextTests
         """;
 
     [Fact]
-    public void InterpreterReceivesTheCompletePrivateCorpus()
+    public void InterpreterUsesFocusedPerTurnReferencesWithoutTheCompleteCorpus()
     {
         var context = new PrivateVisualLoreContext(Corpus);
 
         var instructions = context.BuildInterpreterDeveloperInstructions();
 
-        Assert.Contains("THE STRANGER", instructions);
-        Assert.Contains("FORBIDDEN ARCHIVE", instructions);
-        Assert.Contains("hidden route", instructions);
+        Assert.Contains("small set of private Outer Wilds excerpts", instructions);
+        Assert.Contains("SODALIS REALTIME GUIDANCE", instructions);
+        Assert.DoesNotContain("FORBIDDEN ARCHIVE", instructions);
+        Assert.DoesNotContain("hidden route that must never", instructions);
         Assert.Contains("PRIVATE RECOGNITION", instructions);
         Assert.Contains("SOL'S SPOKEN EXPEDITION KNOWLEDGE", instructions);
         Assert.Contains("must not expose an undiscovered", instructions);
@@ -40,11 +41,9 @@ public sealed class PrivateVisualLoreContextTests
         Assert.Contains("one spoiler-safe observation", instructions);
         Assert.DoesNotContain("FORBIDDEN ARCHIVE", instructions);
         Assert.DoesNotContain("hidden route that must never", instructions);
-        Assert.True(
-            instructions.Length
-                < context.BuildInterpreterDeveloperInstructions().Length,
-            $"Expected focused realtime instructions ({instructions.Length}) "
-            + "to be smaller than complete interpreter instructions.");
+        Assert.DoesNotContain(
+            "hidden route that must never",
+            context.BuildInterpreterDeveloperInstructions());
     }
 
     [Fact]
@@ -254,7 +253,8 @@ public sealed class PrivateVisualLoreContextTests
                 CampaignState = "Investigating Echoes of the Eye.",
             },
             new ExpeditionJournalBriefing(0, [], []),
-            "artifact signal");
+            "artifact signal",
+            retrievalScope: LoreRetrievalScope.DlcOnly);
 
         Assert.Contains("DREAM ARTIFACT", guidance);
         Assert.DoesNotContain("BASE GAME SIGNAL", guidance);
@@ -288,5 +288,58 @@ public sealed class PrivateVisualLoreContextTests
         Assert.Contains("HIDDEN GORGE", guidance);
         Assert.Contains("private bridge solution", guidance);
         Assert.Contains("Keep the complete answer private", guidance);
+    }
+
+    [Fact]
+    public void RealtimeGuidanceScopesRetrievalToKnownBaseGameLocations()
+    {
+        const string mixedCorpus = """
+            TIMBER HEARTH
+            Timber Hearth contains the village, geysers, and zero-g cave.
+
+            ECHOES OF THE EYE
+            DLC reference boundary.
+
+            THE STRANGER
+            The Stranger is a hidden ring world.
+            """;
+        var context = new PrivateVisualLoreContext(mixedCorpus);
+
+        var guidance = context.BuildRealtimeGuidanceContext(
+            new ExpeditionProgress(),
+            new ExpeditionJournalBriefing(0, [], []),
+            "Timber Hearth village Stranger ring",
+            "Timber Hearth village",
+            LoreRetrievalScope.BaseGameOnly);
+
+        Assert.Contains("Retrieval scope: BaseGameOnly", guidance);
+        Assert.Contains("TIMBER HEARTH", guidance);
+        Assert.DoesNotContain("hidden ring world", guidance);
+    }
+
+    [Fact]
+    public void RealtimeGuidanceUsesMixedRetrievalWhenLocationIsAmbiguous()
+    {
+        const string mixedCorpus = """
+            TIMBER HEARTH
+            Timber Hearth contains the village geysers.
+
+            ECHOES OF THE EYE
+            DLC reference boundary.
+
+            THE STRANGER
+            The Stranger contains a river.
+            """;
+        var context = new PrivateVisualLoreContext(mixedCorpus);
+
+        var guidance = context.BuildRealtimeGuidanceContext(
+            new ExpeditionProgress(),
+            new ExpeditionJournalBriefing(0, [], []),
+            "Timber Hearth geysers Stranger river",
+            retrievalScope: LoreRetrievalScope.Mixed);
+
+        Assert.Contains("Retrieval scope: Mixed", guidance);
+        Assert.Contains("TIMBER HEARTH", guidance);
+        Assert.Contains("THE STRANGER", guidance);
     }
 }

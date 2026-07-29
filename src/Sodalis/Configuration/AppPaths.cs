@@ -58,6 +58,10 @@ public sealed class AppPaths
         Path.Combine(ActiveProfileDirectory, "expedition-progress.json");
     public string JournalFile =>
         Path.Combine(ActiveProfileDirectory, "expedition-journal.jsonl");
+    public string ProgressReadFile =>
+        ResolveContinuityReadFile(ProgressFile, LegacyProgressFile);
+    public string JournalReadFile =>
+        ResolveContinuityReadFile(JournalFile, LegacyJournalFile);
     public string StartupGreetingHistoryFile =>
         Path.Combine(ActiveProfileDirectory, "startup-greeting-history.json");
     public string LogDirectory { get; }
@@ -154,6 +158,15 @@ public sealed class AppPaths
         && value.All(character =>
             character is >= '0' and <= '9'
             || character is >= 'a' and <= 'f');
+
+    private string ResolveContinuityReadFile(
+        string profileFile,
+        string legacyFile) =>
+        !HasActiveProfile
+        && !File.Exists(profileFile)
+        && File.Exists(legacyFile)
+            ? legacyFile
+            : profileFile;
 
     private string? FindUpward(params string[] relativeCandidates)
     {

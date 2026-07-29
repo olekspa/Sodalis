@@ -100,6 +100,15 @@ public sealed class OwnedVoiceImprovementTests
                     "transcript.revision-merged",
                     UtteranceId: "safe-correlation-id",
                     Reason: "safe-hash"));
+            telemetry.RecordLifecycle(
+                new OwnedVoiceLifecycleEvent(
+                    DateTimeOffset.UtcNow,
+                    "generation.started",
+                    GenerationId: "safe-generation-id",
+                    PromptCharacters: 51840,
+                    ImageWidth: 1600,
+                    ImageHeight: 1254,
+                    ImageBytes: 245760));
             var quality = new SolSessionQualityMetrics().GetSnapshot();
             var summary = telemetry.Complete(quality, DateTimeOffset.UtcNow);
             var store = new OwnedVoiceSessionSummaryStore(
@@ -136,7 +145,7 @@ public sealed class OwnedVoiceImprovementTests
                         "traveler visual/speech-handoff",
                         out _));
             Assert.Equal(
-                3,
+                4,
                 document.RootElement.GetProperty("schemaVersion").GetInt32());
             Assert.Equal(
                 1,
@@ -144,6 +153,23 @@ public sealed class OwnedVoiceImprovementTests
                     .GetProperty("localBargeInGrants")
                     .GetInt32());
             Assert.Contains("safe-correlation-id", json, StringComparison.Ordinal);
+            var generationStarted = document.RootElement
+                .GetProperty("lifecycleEvents")
+                .EnumerateArray()
+                .Single(item => item.GetProperty("event").GetString()
+                    == "generation.started");
+            Assert.Equal(
+                51840,
+                generationStarted.GetProperty("promptCharacters").GetInt32());
+            Assert.Equal(
+                1600,
+                generationStarted.GetProperty("imageWidth").GetInt32());
+            Assert.Equal(
+                1254,
+                generationStarted.GetProperty("imageHeight").GetInt32());
+            Assert.Equal(
+                245760,
+                generationStarted.GetProperty("imageBytes").GetInt64());
             Assert.DoesNotContain(
                 "a raw traveler sentence",
                 json,

@@ -196,14 +196,15 @@ public sealed class ExpeditionProgressStore
 
     private async Task<ExpeditionProgress> LoadWithoutLockAsync(CancellationToken cancellationToken)
     {
-        if (!File.Exists(_paths.ProgressFile))
+        var path = _paths.ProgressReadFile;
+        if (!File.Exists(path))
         {
             return new ExpeditionProgress();
         }
 
         try
         {
-            var json = await File.ReadAllTextAsync(_paths.ProgressFile, cancellationToken);
+            var json = await File.ReadAllTextAsync(path, cancellationToken);
             var progress = JsonSerializer.Deserialize<ExpeditionProgress>(
                 json,
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true })

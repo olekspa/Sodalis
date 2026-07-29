@@ -77,6 +77,21 @@ public sealed class GroundedSpeechInputGate
         }
     }
 
+    public IReadOnlyList<byte[]> ForceOpen()
+    {
+        lock (_gate)
+        {
+            if (!_active)
+            {
+                return [];
+            }
+
+            var released = _buffer.ToArray();
+            EndCore();
+            return released;
+        }
+    }
+
     public GroundedSpeechInputDecision Process(
         byte[] chunk,
         double peak,

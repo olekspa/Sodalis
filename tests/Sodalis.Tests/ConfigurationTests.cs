@@ -22,7 +22,7 @@ public sealed class ConfigurationTests
         Assert.Equal(32, settings.DeliveredFrameRetentionCount);
         Assert.Equal(360, settings.DeliveredFrameTtlMinutes);
         Assert.Equal(50, settings.SessionSummaryRetentionCount);
-        Assert.Equal(2048, settings.MaximumLongEdgePixels);
+        Assert.Equal(1600, settings.MaximumLongEdgePixels);
         Assert.Equal(85, settings.JpegQuality);
         Assert.True(settings.VisualCenterCropEnabled);
         Assert.Equal(0.56, settings.VisualCenterCropWidthRatio);
@@ -32,7 +32,7 @@ public sealed class ConfigurationTests
         Assert.Equal("gpt-5.6-sol", settings.OwnedVoiceInvestigationModel);
         Assert.Equal("low", settings.OwnedVoiceHeartbeatReasoningEffort);
         Assert.Equal("low", settings.OwnedVoiceLookReasoningEffort);
-        Assert.Equal("medium", settings.OwnedVoiceInvestigationReasoningEffort);
+        Assert.Equal("low", settings.OwnedVoiceInvestigationReasoningEffort);
         Assert.Equal(12, settings.OwnedVoiceHeartbeatDeadlineSeconds);
         Assert.Equal(12, settings.OwnedVoiceLookDeadlineSeconds);
         Assert.Equal(8, settings.OwnedVoiceMaximumEvidenceAgeSeconds);

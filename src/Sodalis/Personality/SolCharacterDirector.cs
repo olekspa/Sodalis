@@ -272,13 +272,13 @@ public sealed class SolCharacterDirector
                 high-detail central screenshot, capture-aligned live telemetry,
                 recent radio context, confirmed expedition progress, open journal
                 threads, focused private DLC lore/wiki/walkthrough excerpts, and
-                the complete private corpus already present in this thread.
+                the focused private excerpts supplied with this turn.
                 Privately identify the most likely canonical location, objects,
                 mechanism, exact puzzle state, intended solution path, and relevant
                 history. Compare two or three concrete visible details, reconcile
                 them with telemetry and confirmed progress, connect them to
                 established lore, and distinguish fact from Sol's theory. Speak for
-                roughly 100 to 150 useful words, normally six to nine natural
+                roughly 70 to 100 useful words, normally four to seven natural
                 sentences.
 
                 Current visible evidence outranks journal context, recent dialogue,

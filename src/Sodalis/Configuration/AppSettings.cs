@@ -11,7 +11,7 @@ public sealed class AppSettings
     public string? OwmlLauncherPath { get; init; }
     public int GameStartupTimeoutSeconds { get; init; } = 90;
     public string CaptureBackend { get; init; } = "desktop";
-    public int MaximumLongEdgePixels { get; init; } = 2048;
+    public int MaximumLongEdgePixels { get; init; } = 1600;
     public int JpegQuality { get; init; } = 85;
     public bool VisualCenterCropEnabled { get; init; } = true;
     public double VisualCenterCropWidthRatio { get; init; } = 0.56;
@@ -39,7 +39,7 @@ public sealed class AppSettings
     public string OwnedVoiceInvestigationModel { get; init; } = "gpt-5.6-sol";
     public string OwnedVoiceHeartbeatReasoningEffort { get; init; } = "low";
     public string OwnedVoiceLookReasoningEffort { get; init; } = "low";
-    public string OwnedVoiceInvestigationReasoningEffort { get; init; } = "medium";
+    public string OwnedVoiceInvestigationReasoningEffort { get; init; } = "low";
     public int OwnedVoiceHeartbeatDeadlineSeconds { get; init; } = 12;
     public int OwnedVoiceLookDeadlineSeconds { get; init; } = 12;
     public int OwnedVoiceInvestigationDeadlineSeconds { get; init; } = 90;

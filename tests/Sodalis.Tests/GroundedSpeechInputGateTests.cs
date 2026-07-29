@@ -175,4 +175,40 @@ public sealed class GroundedSpeechInputGateTests
         Assert.Empty(result.Chunks);
         Assert.False(result.BargeInGrantedNow);
     }
+
+    [Fact]
+    public void LocalOnsetPreemptionReleasesBufferedTravelerAudio()
+    {
+        var gate = new GroundedSpeechInputGate();
+        gate.Begin(
+            minimumBargeInHold: TimeSpan.FromMilliseconds(1500));
+        var now = DateTimeOffset.UtcNow;
+
+        gate.Process(
+            new byte[] { 1 },
+            peak: 0.1,
+            activityThreshold: 0.025,
+            now,
+            TimeSpan.FromMilliseconds(500));
+        gate.Process(
+            new byte[] { 2 },
+            peak: 0.1,
+            activityThreshold: 0.025,
+            now.AddMilliseconds(50),
+            TimeSpan.FromMilliseconds(500));
+
+        Assert.Equal(
+            [new byte[] { 1 }, new byte[] { 2 }],
+            gate.ForceOpen());
+        var next = new byte[] { 3 };
+        Assert.Same(
+            next,
+            Assert.Single(
+                gate.Process(
+                    next,
+                    peak: 0.1,
+                    activityThreshold: 0.025,
+                    now.AddMilliseconds(100),
+                    TimeSpan.FromMilliseconds(500)).Chunks));
+    }
 }

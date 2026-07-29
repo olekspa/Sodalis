@@ -135,7 +135,8 @@ public sealed class ExpeditionJournalStore
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            if (!File.Exists(_paths.JournalFile))
+            var path = _paths.JournalReadFile;
+            if (!File.Exists(path))
             {
                 return new ExpeditionJournalBriefing(0, [], []);
             }
@@ -146,7 +147,7 @@ public sealed class ExpeditionJournalStore
                 StringComparer.OrdinalIgnoreCase);
 
             await foreach (var line in File.ReadLinesAsync(
-                               _paths.JournalFile,
+                               path,
                                cancellationToken))
             {
                 ExpeditionJournalEntry? entry;

@@ -29,7 +29,11 @@ public sealed record OwnedVoiceLifecycleEvent(
     string? Owner = null,
     string? Reason = null,
     int? WordCount = null,
-    double? ElapsedMilliseconds = null);
+    double? ElapsedMilliseconds = null,
+    int? PromptCharacters = null,
+    int? ImageWidth = null,
+    int? ImageHeight = null,
+    long? ImageBytes = null);
 
 public sealed record OwnedVoiceSessionSummary(
     string SessionId,
@@ -299,7 +303,7 @@ public sealed class OwnedVoiceSessionTelemetry
                 latencies,
                 stageLatencies,
                 _deliveredFrames.ToArray(),
-                3,
+                4,
                 quality,
                 _audibleCompletedTurns,
                 _audibleTruncatedTurns,
