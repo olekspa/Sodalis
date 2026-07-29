@@ -2,6 +2,7 @@ using Sodalis.Capture;
 using Sodalis.Codex;
 using Sodalis.Configuration;
 using Sodalis.Diagnostics;
+using Sodalis.Lore;
 using Sodalis.Models;
 using Sodalis.Telemetry;
 
@@ -13,6 +14,7 @@ public sealed class ExpeditionRuntimeCoordinator
     private readonly GameWindowController _gameWindowController;
     private readonly SodalisOwnedVoiceService _ownedVoice;
     private readonly OuterWildsTelemetryClient _telemetry;
+    private readonly PlayerProfileProgressCoordinator _profileProgress;
     private readonly AppLog _log;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _startupStateGate = new();
@@ -24,12 +26,14 @@ public sealed class ExpeditionRuntimeCoordinator
         GameWindowController gameWindowController,
         SodalisOwnedVoiceService ownedVoice,
         OuterWildsTelemetryClient telemetry,
+        PlayerProfileProgressCoordinator profileProgress,
         AppLog log)
     {
         _settings = settings;
         _gameWindowController = gameWindowController;
         _ownedVoice = ownedVoice;
         _telemetry = telemetry;
+        _profileProgress = profileProgress;
         _log = log;
         _ownedVoice.UnexpectedlyStopped += OnOwnedVoiceUnexpectedlyStopped;
     }
@@ -74,6 +78,7 @@ public sealed class ExpeditionRuntimeCoordinator
                 "Expedition startup: Outer Wilds is ready; resolving telemetry "
                 + "and the active player profile before owned Voice starts.");
             var telemetry = await WaitForTelemetryAsync(startupToken);
+            await _profileProgress.EnsureSynchronizedAsync(startupToken);
             var priorVoice = _ownedVoice.GetStatus();
             // The coordinator already proved that the game window is ready.
             // Repeating the full game startup wait here can strand the command
@@ -81,6 +86,7 @@ public sealed class ExpeditionRuntimeCoordinator
             // acquiring the lifecycle gate.
             await _ownedVoice.StartAsync(
                 ensureGameWindow: false,
+                OwnedVoiceStartKind.ExpeditionLaunch,
                 startupToken);
 
             var voice = _ownedVoice.GetStatus();
@@ -330,7 +336,9 @@ public sealed class ExpeditionRuntimeCoordinator
                         return;
                     }
 
-                    await _ownedVoice.StartAsync();
+                    await _ownedVoice.StartAsync(
+                        ensureGameWindow: true,
+                        OwnedVoiceStartKind.RealtimeRecovery);
                     if (_ownedVoice.GetStatus().Running)
                     {
                         _log.Info(

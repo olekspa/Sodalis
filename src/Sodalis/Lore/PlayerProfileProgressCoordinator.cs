@@ -49,7 +49,23 @@ public sealed class PlayerProfileProgressCoordinator : IAsyncDisposable
         TelemetryPlayerProgress progress) =>
         _ = SyncAsync(progress);
 
-    private async Task SyncAsync(TelemetryPlayerProgress progress)
+    public async Task EnsureSynchronizedAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var current = _telemetry.GetCurrentPlayerProgress();
+        if (current is null
+            || !current.SaveLoaded
+            || string.IsNullOrWhiteSpace(current.ProfileKey))
+        {
+            return;
+        }
+
+        await SyncAsync(current, cancellationToken);
+    }
+
+    private async Task SyncAsync(
+        TelemetryPlayerProgress progress,
+        CancellationToken cancellationToken = default)
     {
         if (!progress.SaveLoaded
             || string.IsNullOrWhiteSpace(progress.ProfileKey))
@@ -57,7 +73,7 @@ public sealed class PlayerProfileProgressCoordinator : IAsyncDisposable
             return;
         }
 
-        await _syncGate.WaitAsync();
+        await _syncGate.WaitAsync(cancellationToken);
         try
         {
             var changed = !string.Equals(

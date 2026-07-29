@@ -7,12 +7,23 @@ public static class FirstRunSetupWizard
 {
     public static bool EnsureConfigured(AppPaths paths, bool force = false)
     {
-        if (!force && File.Exists(paths.UserSettingsFile))
+        if (!force && HasValidConfiguration(paths.UserSettingsFile))
         {
             return true;
         }
 
         var detected = InstallationDiscovery.Detect();
+        if (!force
+            && IsValidExecutable(detected.GameExecutablePath, "OuterWilds.exe")
+            && IsValidExecutable(detected.OwmlLauncherPath, "OWML.Launcher.exe"))
+        {
+            SaveSettings(
+                paths,
+                detected.GameExecutablePath!,
+                detected.OwmlLauncherPath!);
+            return true;
+        }
+
         using var form = new Form
         {
             Text = "Sodalis first-run setup",
@@ -61,7 +72,8 @@ public static class FirstRunSetupWizard
             return false;
         }
 
-        if (!File.Exists(game.Text) || !File.Exists(owml.Text))
+        if (!IsValidExecutable(game.Text, "OuterWilds.exe")
+            || !IsValidExecutable(owml.Text, "OWML.Launcher.exe"))
         {
             MessageBox.Show(
                 "Select a valid OuterWilds.exe and OWML.Launcher.exe.",
@@ -127,18 +139,81 @@ public static class FirstRunSetupWizard
         };
         browse.Click += (_, _) =>
         {
-            using var dialog = new OpenFileDialog
+            try
             {
-                Filter = $"{expectedFile}|{expectedFile}|Executables|*.exe",
-                CheckFileExists = true,
-            };
-            if (dialog.ShowDialog() == DialogResult.OK)
+                using var dialog = new OpenFileDialog
+                {
+                    Title = $"Select {expectedFile}",
+                    Filter = $"{expectedFile}|{expectedFile}"
+                        + "|Executable files (*.exe)|*.exe"
+                        + "|All files (*.*)|*.*",
+                    FileName = expectedFile,
+                    DefaultExt = "exe",
+                    AddExtension = true,
+                    CheckFileExists = true,
+                    CheckPathExists = true,
+                    DereferenceLinks = true,
+                    RestoreDirectory = true,
+                    ValidateNames = true,
+                };
+                var initialDirectory = Path.GetDirectoryName(text.Text);
+                if (initialDirectory is not null
+                    && Directory.Exists(initialDirectory))
+                {
+                    dialog.InitialDirectory = initialDirectory;
+                }
+
+                if (dialog.ShowDialog(form) == DialogResult.OK)
+                {
+                    text.Text = dialog.FileName;
+                }
+            }
+            catch (Exception exception)
             {
-                text.Text = dialog.FileName;
+                MessageBox.Show(
+                    form,
+                    $"Windows could not open the file picker: {exception.Message}",
+                    "Browse failed",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
         };
         form.Controls.Add(browse);
         return text;
+    }
+
+    private static bool IsValidExecutable(string? path, string expectedFile) =>
+        !string.IsNullOrWhiteSpace(path)
+        && File.Exists(path)
+        && string.Equals(
+            Path.GetFileName(path),
+            expectedFile,
+            StringComparison.OrdinalIgnoreCase);
+
+    private static bool HasValidConfiguration(string settingsFile)
+    {
+        if (!File.Exists(settingsFile))
+        {
+            return false;
+        }
+
+        try
+        {
+            var settings = AppSettings.Load(settingsFile);
+            return IsValidExecutable(
+                    settings.GameExecutablePath,
+                    "OuterWilds.exe")
+                && IsValidExecutable(
+                    settings.OwmlLauncherPath,
+                    "OWML.Launcher.exe");
+        }
+        catch (Exception exception)
+            when (exception is IOException
+                or JsonException
+                or InvalidDataException)
+        {
+            return false;
+        }
     }
 
     private static void SaveSettings(
@@ -146,10 +221,7 @@ public static class FirstRunSetupWizard
         string gameExecutable,
         string owmlLauncher)
     {
-        var template = File.Exists(paths.DefaultSettingsFile)
-            ? JsonNode.Parse(File.ReadAllText(paths.DefaultSettingsFile))?.AsObject()
-            : new JsonObject();
-        template ??= new JsonObject();
+        var template = LoadSettingsTemplate(paths);
         template["gameExecutablePath"] = Path.GetFullPath(gameExecutable);
         template["owmlLauncherPath"] = Path.GetFullPath(owmlLauncher);
         template["ownedVoicePhysicalMicrophoneContains"] = "Windows default";
@@ -160,5 +232,34 @@ public static class FirstRunSetupWizard
             temporary,
             template.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         File.Move(temporary, paths.UserSettingsFile, overwrite: true);
+    }
+
+    private static JsonObject LoadSettingsTemplate(AppPaths paths)
+    {
+        foreach (var candidate in new[]
+        {
+            paths.UserSettingsFile,
+            paths.DefaultSettingsFile,
+        })
+        {
+            if (!File.Exists(candidate))
+            {
+                continue;
+            }
+
+            try
+            {
+                return JsonNode.Parse(File.ReadAllText(candidate))?.AsObject()
+                    ?? new JsonObject();
+            }
+            catch (Exception exception)
+                when (exception is IOException
+                    or JsonException
+                    or InvalidOperationException)
+            {
+            }
+        }
+
+        return new JsonObject();
     }
 }

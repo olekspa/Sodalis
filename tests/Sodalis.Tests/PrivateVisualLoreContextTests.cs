@@ -106,6 +106,10 @@ public sealed class PrivateVisualLoreContextTests
                     "THE STRANGER",
                     "We entered the ring world.",
                     DateTimeOffset.UtcNow),
+                new DiscoveryRecord(
+                    "Reservoir tower",
+                    "We reached and identified the tower together.",
+                    DateTimeOffset.UtcNow),
             ],
             CompanionMemories =
             [
@@ -169,6 +173,15 @@ public sealed class PrivateVisualLoreContextTests
         Assert.Contains("Startup recap mode", recapGrounding);
         Assert.Contains("complete allowed recap source", recapGrounding);
         Assert.DoesNotContain("FORBIDDEN ARCHIVE", recapGrounding);
+        Assert.Contains("Startup priority anchors", recapGrounding);
+        Assert.Contains("Newest confirmed journal moments", recapGrounding);
+        Assert.True(
+            recapGrounding.IndexOf(
+                "Reservoir tower",
+                StringComparison.Ordinal)
+            < recapGrounding.IndexOf(
+                "Confirmed discoveries and traveler-supported knowledge",
+                StringComparison.Ordinal));
     }
 
     [Fact]

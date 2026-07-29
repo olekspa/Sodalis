@@ -147,14 +147,32 @@ public sealed class OwnedVoiceCoordinationTests
             GroundedTurnMode.Startup,
             new AppSettings());
 
-        Assert.Equal("low", startup.ReasoningEffort);
-        Assert.Equal(TimeSpan.FromSeconds(12), startup.Deadline);
+        Assert.Equal("medium", startup.ReasoningEffort);
+        Assert.Equal(TimeSpan.FromSeconds(20), startup.Deadline);
         Assert.Equal((12, 8), (
             startup.RecentJournalLimit,
             startup.OpenThreadLimit));
-        Assert.Equal((50, 90), (
+        Assert.Equal((80, 125), (
             startup.MinimumWords,
             startup.MaximumWords));
+    }
+
+    [Fact]
+    public void RecoveryProfileIsShortAndFast()
+    {
+        var recovery = GroundedTurnProfile.For(
+            GroundedTurnMode.Recovery,
+            new AppSettings());
+
+        Assert.Equal("recovery telemetry", recovery.Kind);
+        Assert.Equal("low", recovery.ReasoningEffort);
+        Assert.Equal(TimeSpan.FromSeconds(10), recovery.Deadline);
+        Assert.Equal((4, 4), (
+            recovery.RecentJournalLimit,
+            recovery.OpenThreadLimit));
+        Assert.Equal((18, 40), (
+            recovery.MinimumWords,
+            recovery.MaximumWords));
     }
 
     [Theory]

@@ -484,6 +484,7 @@ internal static class Program
             gameWindowController,
             ownedVoice,
             telemetry,
+            profileProgress,
             log);
         var pipeServer = new CompanionPipeServer(
             coordinator,

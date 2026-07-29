@@ -98,8 +98,11 @@ During installation:
 3. With explicit user consent, select the task that adds `olekspa/Sodalis` as a
    Codex marketplace and opens the Sodalis plugin page.
 4. Complete the Sodalis setup wizard:
-   - accept a detected valid Outer Wilds executable or select `OuterWilds.exe`;
-   - accept a detected current `OWML.Launcher.exe` or select it;
+   - if the matching game and OWML executables are detected, setup completes
+     automatically with no file prompt;
+   - otherwise accept a detected valid Outer Wilds executable or select
+     `OuterWilds.exe`;
+   - accept the compatible detected `OWML.Launcher.exe` or select it;
    - keep Windows default microphone/playback unless the user wants a specific
      device;
    - no virtual-audio cable is required or supported.
@@ -131,8 +134,9 @@ After the app restart, verify in this order:
    - `record_discovery`
    - `remember_traveler_detail`
 4. `%LOCALAPPDATA%\Programs\Sodalis\current\Sodalis.exe` exists.
-5. Starting an expedition launches through OWML and receives both current
-   telemetry and a resolved player-progress profile.
+5. Starting an expedition launches through OWML, receives current telemetry,
+   resolves and synchronizes the player-progress profile before Voice starts,
+   and produces exactly one greeting grounded in that profile's recent journal.
 
 Do not treat a successful installer exit, MCP handshake, or telemetry socket by
 itself as complete gameplay acceptance. The final check is a loaded Outer Wilds

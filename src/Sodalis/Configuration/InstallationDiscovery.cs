@@ -12,36 +12,151 @@ public static class InstallationDiscovery
 {
     public static InstallationCandidates Detect()
     {
-        var owml = DetectOwml();
+        var owml = DetectFromOwmlRoot(
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "OuterWildsModManager"));
+        if (owml.GameExecutablePath is not null)
+        {
+            return owml;
+        }
+
         var steam = DetectSteam();
         if (steam is not null)
         {
-            return new InstallationCandidates(steam, owml, "Steam");
+            return new InstallationCandidates(
+                steam,
+                owml.OwmlLauncherPath,
+                "Steam");
         }
 
         var epic = DetectEpic();
         return new InstallationCandidates(
             epic,
-            owml,
+            owml.OwmlLauncherPath,
             epic is null ? null : "Epic Games");
     }
 
-    private static string? DetectOwml()
+    public static InstallationCandidates DetectFromOwmlRoot(string managerRoot)
     {
-        var managerRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "OuterWildsModManager");
         if (!Directory.Exists(managerRoot))
+        {
+            return new InstallationCandidates(null, null, null);
+        }
+
+        var installations = Directory
+            .EnumerateFiles(
+                managerRoot,
+                "OWML.Launcher.exe",
+                SearchOption.AllDirectories)
+            .Select(
+                launcher => new OwmlInstallation(
+                    launcher,
+                    ReadOwmlGameExecutable(launcher),
+                    ReadOwmlVersion(Path.GetDirectoryName(launcher))))
+            .OrderByDescending(
+                static installation =>
+                    File.GetLastWriteTimeUtc(installation.Launcher))
+            .ToList();
+        if (installations.Count == 0)
+        {
+            return new InstallationCandidates(null, null, null);
+        }
+
+        var withGame = installations
+            .Where(static installation => installation.GameExecutable is not null)
+            .ToList();
+        var matching = withGame.FirstOrDefault(
+            installation =>
+            {
+                var installedVersion = ReadInstalledOwmlVersion(
+                    installation.GameExecutable!);
+                return installedVersion is not null
+                    && string.Equals(
+                        installedVersion,
+                        installation.OwmlVersion,
+                        StringComparison.OrdinalIgnoreCase);
+            });
+        var selected = matching
+            ?? withGame.FirstOrDefault()
+            ?? installations[0];
+
+        return new InstallationCandidates(
+            selected.GameExecutable,
+            selected.Launcher,
+            selected.GameExecutable is null ? null : "OWML");
+    }
+
+    private static string? ReadOwmlGameExecutable(string launcher)
+    {
+        var directory = Path.GetDirectoryName(launcher);
+        if (directory is null)
         {
             return null;
         }
 
-        return Directory.EnumerateFiles(
-                managerRoot,
-                "OWML.Launcher.exe",
-                SearchOption.AllDirectories)
-            .OrderByDescending(File.GetLastWriteTimeUtc)
-            .FirstOrDefault();
+        var config = Path.Combine(directory, "OWML.Config.json");
+        if (!File.Exists(config))
+        {
+            config = Path.Combine(directory, "OWML.DefaultConfig.json");
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(config));
+            if (!document.RootElement.TryGetProperty("gamePath", out var property))
+            {
+                return null;
+            }
+
+            var gamePath = property.GetString();
+            if (string.IsNullOrWhiteSpace(gamePath))
+            {
+                return null;
+            }
+
+            var executable = Path.Combine(gamePath, "OuterWilds.exe");
+            return File.Exists(executable) ? Path.GetFullPath(executable) : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? ReadInstalledOwmlVersion(string gameExecutable)
+    {
+        var gameDirectory = Path.GetDirectoryName(gameExecutable);
+        return gameDirectory is null
+            ? null
+            : ReadOwmlVersion(
+                Path.Combine(gameDirectory, "OuterWilds_Data", "Managed"));
+    }
+
+    private static string? ReadOwmlVersion(string? directory)
+    {
+        if (directory is null)
+        {
+            return null;
+        }
+
+        var manifest = Path.Combine(directory, "OWML.Manifest.json");
+        if (!File.Exists(manifest))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(manifest));
+            return document.RootElement.TryGetProperty("version", out var property)
+                ? property.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static string? DetectSteam()
@@ -158,4 +273,9 @@ public static class InstallationDiscovery
         using var key = hive.OpenSubKey(subKey);
         return key?.GetValue(valueName) as string;
     }
+
+    private sealed record OwmlInstallation(
+        string Launcher,
+        string? GameExecutable,
+        string? OwmlVersion);
 }

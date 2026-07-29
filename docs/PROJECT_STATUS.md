@@ -1,5 +1,38 @@
 # Sodalis project guide and status
 
+## July 29 startup continuity, setup recovery, and telemetry relevance
+
+Expedition startup now treats active-profile synchronization as a hard barrier.
+After telemetry identifies the loaded save, legacy root progress and journal
+files are migrated into that opaque profile and game progress is synchronized
+before owned Voice can read its greeting context. Realtime startup generation
+is disabled so only the grounded startup turn speaks. That greeting uses the
+newest confirmed journal moments and newest open investigative threads before
+older ship-log facts, never describes the history as empty, and stays neutral
+at the title screen instead of inventing a location-specific goal.
+
+Greeting delivery now distinguishes a real expedition launch from a realtime
+recovery. Launch greetings use medium reasoning, 80–125 words, rotating story
+shapes, and a profile-local file containing only a sequence plus three short
+opening keys. Recovery uses a separate 18–40 word low-reasoning continuation
+and does not replay the welcome or history.
+
+Model-facing telemetry no longer exposes cockpit entry/exit events or seated
+state. Routine water contact, normal landing, generic/minor ship damage,
+damaged-component churn, and moderate player damage are also suppressed.
+Named autopilot destinations remain useful intent; critical player and ship
+hazards still surface.
+
+First-run configuration now reads the Mod Manager/OWML launcher metadata,
+prefers the loader matching the installed game, and completes without prompting
+when both executable paths are valid. Steam and Epic discovery remain
+fallbacks. Invalid saved paths reopen setup, and file-picker failures are shown
+inside the wizard rather than crashing the tray.
+
+The current Debug and Release suites pass 235 tests. The corrected self-contained
+artifact is published at `artifacts\sodalis\Sodalis.exe`; live gameplay
+acceptance of the new greeting and cockpit suppression remains pending.
+
 ## July 28 telemetry-first awareness and investigate-only vision
 
 Owned Voice now uses fresh OWML telemetry for startup context, every traveler
@@ -27,7 +60,8 @@ corpus. Realtime is explicitly forbidden from acknowledging the command or
 complaining about visual access; only the grounded answer is spoken.
 
 The tray has no passive screenshot watcher, global visual hotkey, or virtual
-audio relay. The existing 15–30 second heartbeat cadence and conversational-floor arbitration drive
+audio relay. The current 8–18 second opportunity cadence, 24-second hard
+maximum, and conversational-floor arbitration drive
 telemetry-only proactive reactions; Sol may remain silent when current state is
 stale, unchanged, or too low-value to justify airtime.
 
@@ -42,10 +76,11 @@ events. Realtime receives fresh state at startup, traveler speech onset, and
 important transitions; grounded visual turns receive the same context. A
 three-second freshness gate prevents stale state claims.
 
-The raw protocol still carries ship state for diagnostics, but routine
-model-facing context omits ship distance, destination/location, nominal status,
-oxygen, and fuel. Only actionable alerts such as damage, hull breach, reactor
-critical, active autopilot, or landing mode reach Sol.
+The raw protocol still carries complete ship and cockpit state for diagnostics,
+but routine model-facing context omits cockpit transitions, seated state, ship
+distance/location, landing mode, generic damage, damaged components, oxygen,
+and fuel. A named autopilot destination remains useful intent; only critical
+ship alerts reach Sol.
 
 Outer Wilds Mod Manager 0.15.7 and current OWML 2.16.2 remain installed. The
 local game reports `1.1.10.47`, so Sodalis uses a separate official OWML 2.1.0
@@ -115,7 +150,7 @@ The personality system intentionally uses several small layers:
 - `AGENTS.md`: durable complete expedition contract.
 - Personal plugin skill: explicit activation and portable owned-Voice behavior.
 - Realtime session prompt: compact labeled role, personality, verbosity, preamble, tool, long-context, and evidence rules.
-- Codex thread configuration: generic personality disabled, high verbosity, durable developer instructions, and a 64 KB project-document allowance.
+- Codex thread configuration: generic personality disabled, high verbosity, durable developer instructions, and an 8 KB project-document allowance.
 - V3 initial developer item: fresh character lock at session start.
 - Per-utterance developer refresh: appended after every completed Sol response without creating a new spoken turn.
 - Variation director: rotates natural vocal color, joke target, relationship beat, and optional earned expletive.
@@ -202,11 +237,11 @@ Run all verification:
 
 1. In an ordinary Codex text task with the refreshed Sodalis plugin, ask **“Start our Sodalis expedition.”** The `start_expedition` tool starts the tray, launches or restores Outer Wilds, foregrounds the game, and starts owned Voice.
 2. The manual equivalent is to start `Sodalis Companion`, right-click its tray icon, and select **Start Sodalis-owned Voice**. A minimized game is restored automatically, and a missing game is launched from the configured executable or Steam URI.
-3. Confirm Sol reacts to the initial frame.
-4. After Sol finishes, remain quiet through the next 20–45 second opportunity plus the 1.5-second quiet-exploration guard and confirm a fresh visual turn begins.
-5. Speak during the waiting period and confirm the visual turn is postponed.
+3. Confirm exactly one telemetry-grounded greeting uses the loaded profile's newest confirmed journal moment and does not claim the progress history is empty.
+4. After Sol finishes, remain quiet through the next 8–18 second opportunity, with its 24-second hard maximum and quiet-floor guard, and confirm any proactive response is telemetry-only.
+5. Speak during the waiting period and confirm the telemetry turn is postponed.
 6. Select **Visual status** to inspect character refresh count, last spoken size, the 0–100 personality-quality score, opening key, repetition repairs, and the latest adaptive correction.
-7. Use **Push visual turn to owned Voice now** for an immediate controlled test.
+7. Use **Push telemetry turn to owned Voice now** for an immediate controlled test. Enter and exit the cockpit repeatedly and confirm those transitions remain silent.
 8. Select **Stop Sodalis-owned Voice** when the expedition ends.
 
 ## Runtime data and logs
@@ -214,11 +249,14 @@ Run all verification:
 ```text
 %LOCALAPPDATA%\Sodalis\
   frames\
-  delivered-frames\
   logs\
-  session-summaries\
-  expedition-progress.json
-  expedition-journal.jsonl
+  profiles\
+    <opaque-profile-key>\
+      delivered-frames\
+      session-summaries\
+      expedition-progress.json
+      expedition-journal.jsonl
+      startup-greeting-history.json
   webview2\
 ```
 

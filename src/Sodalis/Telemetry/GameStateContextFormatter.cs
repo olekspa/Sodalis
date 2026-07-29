@@ -71,6 +71,7 @@ public static class GameStateContextFormatter
         AppendValue(builder, "Held item", snapshot.Tools?.HeldItem);
         AppendLookTarget(builder, snapshot.Interaction);
         AppendShip(builder, snapshot.Ship);
+        AppendAutopilotDestination(builder, snapshot.Ship);
         AppendValue(
             builder,
             "Dialogue",
@@ -94,7 +95,10 @@ public static class GameStateContextFormatter
     {
         builder.AppendLine();
         builder.AppendLine("[RECENT IMPORTANT GAME EVENTS]");
-        var recent = events.TakeLast(20).ToArray();
+        var recent = events
+            .Where(IsWorthSurfacing)
+            .TakeLast(20)
+            .ToArray();
         if (recent.Length == 0)
         {
             builder.AppendLine("- None in the retained window.");
@@ -178,14 +182,6 @@ public static class GameStateContextFormatter
         {
             parts.Add("inside ship");
         }
-        if (player.SeatedAtControls is true)
-        {
-            parts.Add("at flight controls");
-        }
-        if (player.Underwater is true)
-        {
-            parts.Add("underwater");
-        }
         if (player.InZeroGravity is true)
         {
             parts.Add("in zero gravity");
@@ -194,7 +190,7 @@ public static class GameStateContextFormatter
         {
             parts.Add("suffocating");
         }
-        if (player.HealthPercent is < 75)
+        if (player.HealthPercent is < 35)
         {
             parts.Add($"health {player.HealthPercent:F0}%");
         }
@@ -207,10 +203,12 @@ public static class GameStateContextFormatter
             parts.Add($"fuel {player.FuelPercent:F0}%");
         }
 
-        // Routine posture, suit state, ground contact, and healthy resource
-        // percentages are deliberately excluded. A normal jump must not become
-        // an "airborne" expedition event, and default/negative state should not
-        // give Sol conversational hooks that pull her away from the current clue.
+        // Routine posture, water contact, suit state, ground contact, and healthy
+        // resource percentages are deliberately excluded. A normal jump or swim
+        // must not become an expedition emergency, and default/negative state
+        // should not give Sol conversational hooks that pull her away from the
+        // current clue. Genuine drowning remains visible through suffocation and
+        // critically low oxygen; serious injury remains visible through health.
         if (parts.Count > 0)
         {
             AppendValue(builder, "Player", string.Join(", ", parts));
@@ -249,10 +247,6 @@ public static class GameStateContextFormatter
         {
             parts.Add("destroyed");
         }
-        else if (ship.Damaged is true)
-        {
-            parts.Add("damaged");
-        }
 
         if (ship.HullBreached is true)
         {
@@ -262,26 +256,28 @@ public static class GameStateContextFormatter
         {
             parts.Add("reactor critical");
         }
-        if (ship.AutopilotActive is true)
-        {
-            parts.Add("autopilot active");
-        }
-        if (ship.LandingMode is true)
-        {
-            parts.Add("landing mode");
-        }
-        if (ship.DamagedComponents?.Count > 0)
-        {
-            parts.Add("damage: " + string.Join(", ", ship.DamagedComponents));
-        }
-
-        // The ship's distance, target/location, nominal status, oxygen, and fuel
-        // are deliberately excluded. They are noisy during on-foot DLC puzzle
-        // work and repeatedly pull the conversation away from the active clue.
-        // Only actionable ship state is useful enough to reach Sol.
+        // Distance, target/location, velocity, orientation, cockpit state,
+        // autopilot, landing mode, generic damage, damaged components, oxygen,
+        // and fuel are deliberately excluded. Normal flight, rough landings,
+        // upside-down parking, and minor collisions are flavor, not emergencies.
+        // Only unequivocally critical ship state is useful enough to reach Sol.
         if (parts.Count > 0)
         {
             AppendValue(builder, "Ship alert", string.Join("; ", parts));
+        }
+    }
+
+    private static void AppendAutopilotDestination(
+        StringBuilder builder,
+        TelemetryShipState? ship)
+    {
+        if (ship?.AutopilotActive is true
+            && !string.IsNullOrWhiteSpace(ship.AutopilotTarget))
+        {
+            AppendValue(
+                builder,
+                "Autopilot destination",
+                ship.AutopilotTarget.Trim());
         }
     }
 
@@ -316,6 +312,44 @@ public static class GameStateContextFormatter
         }
 
         return readableType;
+    }
+
+    private static bool IsWorthSurfacing(TelemetryEvent telemetryEvent)
+    {
+        if (!string.Equals(
+                telemetryEvent.Type,
+                "PLAYER_DAMAGED",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return telemetryEvent.Type.ToUpperInvariant() switch
+            {
+                "PLAYER_ENTERED_COCKPIT" => false,
+                "PLAYER_EXITED_COCKPIT" => false,
+                "SHIP_COMPONENT_DAMAGED" => false,
+                "SHIP_COMPONENT_REPAIRED" => false,
+                _ => true,
+            };
+        }
+
+        if (telemetryEvent.Data.ValueKind != JsonValueKind.Object
+            || !telemetryEvent.Data.TryGetProperty(
+                "health",
+                out var healthProperty)
+            || !healthProperty.TryGetDouble(out var health))
+        {
+            return false;
+        }
+
+        if (health < 35)
+        {
+            return true;
+        }
+
+        return telemetryEvent.Data.TryGetProperty(
+                "previousHealth",
+                out var previousHealthProperty)
+            && previousHealthProperty.TryGetDouble(out var previousHealth)
+            && previousHealth - health >= 20;
     }
 
     private static string Humanize(string value) =>

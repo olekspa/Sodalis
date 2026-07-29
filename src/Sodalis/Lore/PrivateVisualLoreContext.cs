@@ -120,8 +120,12 @@ public sealed class PrivateVisualLoreContext
     {
         ArgumentNullException.ThrowIfNull(progress);
 
-        var discoveries = progress.Discoveries
-            .OrderBy(static item => item.DiscoveredAt)
+        var orderedDiscoveries = progress.Discoveries
+            .OrderBy(static item => item.DiscoveredAt);
+        var selectedDiscoveries = comprehensiveRecap
+            ? orderedDiscoveries
+            : orderedDiscoveries.TakeLast(20);
+        var discoveries = selectedDiscoveries
             .Select(
                 static item =>
                 {
@@ -131,6 +135,11 @@ public sealed class PrivateVisualLoreContext
                     return $"- {item.Section}{notes}";
                 })
             .ToArray();
+        var discoveryTitles = discoveries.Length == 0
+            ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : progress.Discoveries
+                .Select(static item => item.Section.Trim())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var gameFacts = progress.GameProgress.ShipLogFacts
             .OrderBy(static item => item.RevealOrder ?? int.MaxValue)
             .TakeLast(comprehensiveRecap ? 80 : 20)
@@ -150,6 +159,9 @@ public sealed class PrivateVisualLoreContext
             : string.Join(Environment.NewLine, memories);
         var confirmedJournal = journal?.RecentEntries
             .Where(IsConfirmedSharedEntry)
+            .Where(item =>
+                !comprehensiveRecap
+                || !discoveryTitles.Contains(item.Title.Trim()))
             .OrderBy(static item => item.RecordedAt)
             .TakeLast(comprehensiveRecap ? 40 : 12)
             .Select(FormatJournalEntry)
@@ -158,6 +170,19 @@ public sealed class PrivateVisualLoreContext
         var workingThreads = journal?.OpenThreads
             .OrderBy(static item => item.RecordedAt)
             .TakeLast(comprehensiveRecap ? 16 : 8)
+            .Select(FormatJournalEntry)
+            .ToArray()
+            ?? [];
+        var newestConfirmedJournal = journal?.RecentEntries
+            .Where(IsConfirmedSharedEntry)
+            .OrderByDescending(static item => item.RecordedAt)
+            .Take(4)
+            .Select(FormatJournalEntry)
+            .ToArray()
+            ?? [];
+        var newestOpenThreads = journal?.OpenThreads
+            .OrderByDescending(static item => item.RecordedAt)
+            .Take(2)
             .Select(FormatJournalEntry)
             .ToArray()
             ?? [];
@@ -170,28 +195,58 @@ public sealed class PrivateVisualLoreContext
                 "Startup recap mode: synthesize the confirmed shared history below "
                 + "into one expressive returning-expedition greeting. This expanded "
                 + "history is the complete allowed recap source; do not advance beyond it.");
+            builder.AppendLine(
+                "Startup priority anchors (newest first): base the greeting on the "
+                + "newest confirmed journal moment and connect it to the newest open "
+                + "thread before considering older ship-log facts.");
+            if (newestConfirmedJournal.Length > 0)
+            {
+                builder.AppendLine("Newest confirmed journal moments:");
+                builder.AppendLine(string.Join(Environment.NewLine, newestConfirmedJournal));
+            }
+            if (newestOpenThreads.Length > 0)
+            {
+                builder.AppendLine("Newest open investigative threads:");
+                builder.AppendLine(string.Join(Environment.NewLine, newestOpenThreads));
+            }
+            if (newestConfirmedJournal.Length == 0
+                && newestOpenThreads.Length == 0)
+            {
+                builder.AppendLine(
+                    "Use a warm neutral ready greeting without inventing a prior objective.");
+            }
         }
 
         builder.Append("Campaign state: ")
             .AppendLine(progress.CampaignState.Trim());
         builder.AppendLine("Confirmed discoveries and traveler-supported knowledge:");
-        builder.AppendLine(confirmed);
+        builder.AppendLine(
+            comprehensiveRecap && confirmedItems.Length == 0
+                ? "- Use only reliable history supplied elsewhere in this block."
+                : confirmed);
         builder.AppendLine();
         builder.AppendLine("Durable traveler and shared-expedition memories:");
-        builder.AppendLine(sharedMemories);
+        builder.AppendLine(
+            comprehensiveRecap && memories.Length == 0
+                ? "- Do not invent traveler details."
+                : sharedMemories);
         if (journal is not null)
         {
             builder.AppendLine();
             builder.AppendLine("Confirmed shared journal history:");
             builder.AppendLine(
                 confirmedJournal.Length == 0
-                    ? "- No additional confirmed journal entries."
+                    ? comprehensiveRecap
+                        ? "- Use only confirmed history supplied elsewhere in this block."
+                        : "- No additional confirmed journal entries."
                     : string.Join(Environment.NewLine, confirmedJournal));
             builder.AppendLine();
             builder.AppendLine("Working theories and unresolved threads — preserve uncertainty:");
             builder.AppendLine(
                 workingThreads.Length == 0
-                    ? "- No open journal threads."
+                    ? comprehensiveRecap
+                        ? "- Do not invent an unresolved objective."
+                        : "- No open journal threads."
                     : string.Join(Environment.NewLine, workingThreads));
         }
 

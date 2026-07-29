@@ -1,4 +1,5 @@
 using Sodalis.Codex;
+using Sodalis.Configuration;
 using Sodalis.Personality;
 
 namespace Sodalis.Tests;
@@ -244,6 +245,20 @@ public sealed class PersonalityTests
         Assert.Contains(
             "Brief jumps, routine walking",
             director.SessionPrompt);
+        Assert.Contains("Being in water is not danger by itself", director.SessionPrompt);
+        Assert.Contains("ordinary water entry", director.CodexDeveloperInstructions);
+        Assert.Contains("Never give unsolicited throttle", director.SessionPrompt);
+        Assert.Contains(
+            "Cockpit entry and exit are intentionally unavailable",
+            director.CodexDeveloperInstructions);
+        Assert.Contains(
+            "autopilot has a named destination",
+            director.CodexDeveloperInstructions);
+        Assert.Contains(
+            "Do not volunteer throttle, steering, stabilization, or landing instructions",
+            director.BuildTelemetryTurnPrompt(
+                startup: false,
+                director.NextDirection()));
         Assert.Contains(
             "must not trigger speech",
             director.CodexDeveloperInstructions);
@@ -294,17 +309,65 @@ public sealed class PersonalityTests
 
         Assert.Contains("one opening greeting", prompt);
         Assert.Contains("fireside expedition tale", prompt);
-        Assert.Contains("120 to 180", prompt);
-        Assert.Contains("never fewer than 100", prompt);
-        Assert.Contains("not because she performs a checklist", prompt);
+        Assert.Contains("80 to 125", prompt);
+        Assert.Contains("childlike wonder", prompt);
+        Assert.Contains("two or three varied audible reactions", prompt);
+        Assert.Contains("excellent fireside storyteller", prompt);
+        Assert.Contains("story shape", prompt);
+        Assert.Contains("ingredients, not a checklist", prompt);
         Assert.Contains("confirmed discoveries", prompt);
         Assert.Contains("Treat unresolved theories as our theories", prompt);
+        Assert.Contains("startup priority anchors", prompt);
+        Assert.Contains("Never say or imply that a progress log", prompt);
+        Assert.Contains("do not introduce a location-specific quest", prompt);
         Assert.Contains("Never reveal an undiscovered DLC secret", prompt);
         Assert.Contains("No screenshot is attached", prompt);
         Assert.Contains("Resume", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Do not invent visual atmosphere", prompt);
         Assert.DoesNotContain("Optional variation", prompt);
         Assert.DoesNotContain("call expedition_progress", prompt);
+    }
+
+    [Fact]
+    public void RecoveryTurnResumesBrieflyWithoutReplayingTheWelcome()
+    {
+        var director = new SolCharacterDirector();
+
+        var prompt = director.BuildTelemetryTurnPrompt(
+            startup: true,
+            director.NextDirection(),
+            recovery: true);
+
+        Assert.Contains("continuity, not a new expedition", prompt);
+        Assert.Contains("18 to 40", prompt);
+        Assert.Contains("Do not recap our history", prompt);
+        Assert.Contains("one natural spark", prompt);
+        Assert.DoesNotContain("fireside expedition tale", prompt);
+    }
+
+    [Fact]
+    public async Task StartupGreetingHistoryPersistsRotationAndOpening()
+    {
+        var dataDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "Sodalis.Tests",
+            Guid.NewGuid().ToString("N"));
+        var paths = new AppPaths(
+            AppContext.BaseDirectory,
+            dataDirectory);
+        paths.SetActiveProfile(new string('a', 64), "Traveler");
+        var store = new StartupGreetingHistoryStore(paths);
+
+        await store.RecordAsync(
+            StartupGreetingHistory.Empty,
+            "Wow—there it is! We followed the river into trouble. Again.");
+        var loaded = await store.LoadAsync();
+
+        Assert.Equal(1, loaded.Sequence);
+        Assert.Single(loaded.RecentOpenings);
+        Assert.Equal("Wow—there it is!", loaded.RecentOpenings[0]);
+
+        Directory.Delete(dataDirectory, recursive: true);
     }
 
     [Fact]

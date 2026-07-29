@@ -58,6 +58,8 @@ public sealed class AppPaths
         Path.Combine(ActiveProfileDirectory, "expedition-progress.json");
     public string JournalFile =>
         Path.Combine(ActiveProfileDirectory, "expedition-journal.jsonl");
+    public string StartupGreetingHistoryFile =>
+        Path.Combine(ActiveProfileDirectory, "startup-greeting-history.json");
     public string LogDirectory { get; }
     public string TelemetryDirectory { get; }
 

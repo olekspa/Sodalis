@@ -89,9 +89,12 @@ public sealed class SodalisApplicationContext : ApplicationContext
                 ToolTipIcon.Info);
         }
 
-        _ = ReleaseUpdateChecker.CheckAndNotifyAsync(
-            AppSettings.Load(_paths.SettingsFile),
-            _log);
+        if (!background)
+        {
+            _ = ReleaseUpdateChecker.CheckAndNotifyAsync(
+                AppSettings.Load(_paths.SettingsFile),
+                _log);
+        }
     }
 
     protected override void ExitThreadCore()

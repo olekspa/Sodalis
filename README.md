@@ -73,13 +73,13 @@ This path gives Sodalis direct ownership of the Voice session, live telemetry co
 
 1. From an ordinary Codex text task with the refreshed Sodalis plugin, say **“Start the expedition.”** The tool starts the tray, launches or restores Outer Wilds, foregrounds it, establishes the camera feed and persistent context, and connects owned Voice.
 2. Alternatively, launch Outer Wilds and right-click the tray icon, then select **Start Sodalis-owned Voice**. The same launcher now restores a minimized game automatically.
-3. Once the stack and first fresh frame are ready, Sol greets you warmly and gently. At the game menu, your only intended manual step is clicking **Resume Expedition**.
-4. Ordinary conversation stays on the low-latency realtime path. “Look at this,” “can you see this?”, “what is that?”, “where am I?”, target questions, and feed questions are ordinary realtime phrases answered from fresh telemetry and shared context; they do not capture screenshots. A randomized 15–30 second telemetry heartbeat waits for the conversational floor, then gives Sol a telemetry-only opportunity to react to meaningful location, target, movement, interaction, danger, tool, ship, signal, probe, dialogue, discovery, loop, or world-event changes. It may remain silent when nothing useful changed. The exact word **“investigate”** is the sole screenshot trigger and activates one high-detail 100–150 word examination. No synonym or other visual phrase activates it.
+3. After telemetry resolves the loaded player profile and its persistent history, one grounded telemetry-only greeting recalls the newest confirmed journal moment and the newest open investigative thread. At the game menu, your only intended manual step is clicking **Resume Expedition**.
+4. Ordinary conversation stays on the low-latency realtime path. “Look at this,” “can you see this?”, “what is that?”, “where am I?”, target questions, and feed questions are ordinary realtime phrases answered from fresh telemetry and shared context; they do not capture screenshots. A randomized 8–18 second telemetry opportunity, with a 24-second hard maximum, waits for the conversational floor and may react to a meaningful location, target, interaction, danger, tool, named autopilot destination, signal, probe, dialogue, discovery, loop, or world-event change. Routine cockpit transitions, swimming, landing, minor damage, and unchanged state are suppressed; Sol may remain silent when nothing useful changed. The exact word **“investigate”** is the sole screenshot trigger and activates one high-detail 100–150 word examination. No synonym or other visual phrase activates it.
 5. Use **Push telemetry turn to owned Voice now** in the tray when testing cadence and proactive personality.
 
 The owned session uses Windows' default playback device. Its microphone is selected by `ownedVoicePhysicalMicrophoneContains` in [config/sodalis.settings.json](config/sodalis.settings.json).
 
-The realtime thread deliberately uses Codex personality `none`, `model_verbosity=low`, and V3 developer-role initial items. The isolated visual thread uses the configured fast grounded model and an 8 KB project-document allowance while retaining the private visual-lore context. Repository instructions remain the broad expedition contract; the compact realtime prompt and periodic or corrective developer refresh contain the behavior that must survive long conversations.
+The realtime thread deliberately uses Codex personality `none`, `model_verbosity=high`, and V3 developer-role initial items. The isolated grounded thread uses the configured model and an 8 KB project-document allowance while retaining the private visual-lore context. Repository instructions remain the broad expedition contract; the compact realtime prompt and per-turn or corrective developer refresh contain the behavior that must survive long conversations.
 
 The distributable plugin source is in `plugins/sodalis`. The installer can add
 `olekspa/Sodalis` as a Codex marketplace and enable the plugin only with
@@ -100,7 +100,7 @@ so ordinary Codex tasks do not become Sol expeditions.
 - `remember_traveler_detail` stores concise preferences, names, running jokes, favorite discoveries, and shared moments.
 - `expedition_progress` injects confirmed discoveries, relationship memory, recent journal history, and unresolved threads at startup.
 
-The owned route uses telemetry for startup, ordinary conversation, and proactive cadence turns. It creates a direct Codex image turn only for `investigate` and does not automate the Codex UI.
+The owned route uses telemetry for startup, ordinary conversation, and proactive cadence turns. Startup waits for active-profile synchronization before reading progress, performs exactly one grounded greeting, and records a short profile-local opening history so later greetings vary without retaining full speech. It creates a direct Codex image turn only for `investigate` and does not automate the Codex UI.
 
 ## Runtime data and privacy
 
@@ -114,6 +114,7 @@ Runtime data is stored under:
     <opaque-profile-key>\
       delivered-frames\
       session-summaries\
+      startup-greeting-history.json
       expedition-progress.json
       expedition-journal.jsonl
 %LOCALAPPDATA%\OuterWildsTelemetry\
@@ -132,8 +133,11 @@ Microphone PCM exists only in memory while Sodalis-owned Voice is active. Sodali
 
 Download `Sodalis-Setup-<version>.exe` and `SHA256SUMS.txt` from the matching
 GitHub prerelease. Verify the checksum, run the installer, and complete the
-first-run wizard. It searches OWML, Steam app 753640, and Epic manifests, with
-file pickers as a fallback. Upgrades and uninstall preserve
+first-run wizard. It first reads the Mod Manager/OWML installation metadata so
+the matching `OuterWilds.exe` and `OWML.Launcher.exe` can be accepted without a
+prompt, then falls back to Steam app 753640, Epic manifests, and resilient file
+pickers. Invalid or stale saved paths reopen setup rather than failing later.
+Upgrades and uninstall preserve
 `%LOCALAPPDATA%\Sodalis` by default.
 
 The optional update check only notifies you. It opens the approved GitHub
@@ -158,14 +162,15 @@ The automated suite validates scene analysis, lore search, progress persistence,
 Gameplay acceptance:
 
 1. Start the tray and verify telemetry connects; screenshot capture should remain idle until `investigate` or an explicit tray diagnostic.
-2. For the preferred path, select **Start Sodalis-owned Voice** and confirm the initial telemetry-grounded greeting contains no invented visual claims.
+2. For the preferred path, select **Start Sodalis-owned Voice** and confirm exactly one telemetry-grounded greeting uses the newest confirmed journal moment/open thread, never says the progress record is empty, and contains no invented visual claims.
 3. Stay silent through two telemetry opportunities and confirm proactive speech waits until Sol and the traveler have both been quiet for at least 1.5 seconds; unchanged or low-value state may remain silent.
 4. Hold a rapid conversation and confirm the quiet floor expands to 3 seconds. A meaningful early utterance should cancel a new automatic turn; a one- or two-word sound, or speech after the five-second preparation commitment point, should let Sol finish.
 5. During a grounded response, confirm a cough or short acknowledgment does not interrupt Sol while sustained speech of roughly 1.2 seconds deliberately opens barge-in.
 6. Say “look at this,” “can you see this?”, and “where am I” and confirm all remain realtime telemetry turns with no screenshot. Then say `investigate` and confirm exactly one fresh high-detail frame is captured.
 7. Use `/mcp` to verify the Sodalis tools, including `start_expedition` and `stop_expedition`.
 8. Check dark rooms, menus, flight, alt-tab recovery, and the Stranger.
-9. Confirm refresh turns remain lively, lore-rich, humorous, and free of “checking” phrases.
+9. Enter and leave the cockpit repeatedly and confirm the transitions produce no proactive reaction. Confirm minor damage, swimming, and normal landing also remain quiet while critical hazards still surface.
+10. Confirm refresh turns remain lively, lore-rich, humorous, and free of “checking” phrases.
 
 Logs are written to `%LOCALAPPDATA%\Sodalis\logs`.
 

@@ -22,6 +22,25 @@ public sealed class TelemetryClientTests
         try
         {
             var timestamp = DateTimeOffset.UtcNow;
+            var importantEvents = new List<string>();
+            client.ImportantEventReceived +=
+                (_, telemetryEvent) => importantEvents.Add(telemetryEvent.Type);
+            client.AcceptMessage(
+                new ParsedTelemetryMessage(
+                    TelemetryMessageKind.Event,
+                    Event: new TelemetryEvent(
+                        1,
+                        "cockpit-entry",
+                        0,
+                        timestamp,
+                        null,
+                        "PLAYER_ENTERED_COCKPIT",
+                        System.Text.Json.JsonDocument.Parse("{}")
+                            .RootElement
+                            .Clone())),
+                timestamp);
+            Assert.DoesNotContain("PLAYER_ENTERED_COCKPIT", importantEvents);
+
             for (var index = 0; index < 70; index++)
             {
                 var telemetryEvent = new TelemetryEvent(

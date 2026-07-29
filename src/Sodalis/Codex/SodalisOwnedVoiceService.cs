@@ -41,6 +41,12 @@ public sealed class OwnedVoiceUnexpectedlyStoppedEventArgs(string message) : Eve
     public string Message { get; } = message;
 }
 
+internal enum OwnedVoiceStartKind
+{
+    ExpeditionLaunch,
+    RealtimeRecovery,
+}
+
 public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 {
     private static readonly TimeSpan GroundedTurnTimeout =
@@ -78,6 +84,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     private readonly GameWindowController _gameWindowController;
     private readonly ExpeditionProgressStore _progressStore;
     private readonly ExpeditionJournalStore _journalStore;
+    private readonly StartupGreetingHistoryStore _startupGreetingHistoryStore;
     private readonly PrivateVisualLoreContext _visualLoreContext;
     private readonly AppLog _log;
     private readonly OuterWildsTelemetryClient? _telemetry;
@@ -209,6 +216,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         _gameWindowController = gameWindowController;
         _progressStore = progressStore;
         _journalStore = new ExpeditionJournalStore(paths);
+        _startupGreetingHistoryStore = new StartupGreetingHistoryStore(paths);
         _visualLoreContext = visualLoreContext;
         _log = log;
         _telemetry = telemetry;
@@ -317,10 +325,14 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     }
 
     public Task StartAsync(CancellationToken cancellationToken = default) =>
-        StartAsync(ensureGameWindow: true, cancellationToken);
+        StartAsync(
+            ensureGameWindow: true,
+            OwnedVoiceStartKind.ExpeditionLaunch,
+            cancellationToken);
 
     internal async Task StartAsync(
         bool ensureGameWindow,
+        OwnedVoiceStartKind startKind,
         CancellationToken cancellationToken = default)
     {
         await _lifecycleGate.WaitAsync(cancellationToken);
@@ -328,6 +340,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         {
             await StartWithLifecycleLockAsync(
                 ensureGameWindow,
+                startKind,
                 cancellationToken);
         }
         finally
@@ -338,6 +351,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
     private async Task StartWithLifecycleLockAsync(
         bool ensureGameWindow,
+        OwnedVoiceStartKind startKind,
         CancellationToken cancellationToken)
     {
         lock (_stateGate)
@@ -512,7 +526,10 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                         outputModality = "audio",
                         version = _settings.OwnedVoiceRealtimeVersion,
                         voice,
-                        includeStartupContext = true,
+                        // The grounded startup turn owns the single greeting.
+                        // Enabling realtime startup context here causes an
+                        // unsolicited second greeting before that turn.
+                        includeStartupContext = false,
                         initialItems = new object[]
                         {
                             new
@@ -641,7 +658,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     _runCancellation.Token);
                 await PushTelemetryTurnAsync(
                     startup: true,
-                    _runCancellation.Token);
+                    cancellationToken: _runCancellation.Token,
+                    recovery: startKind == OwnedVoiceStartKind.RealtimeRecovery);
             }
             catch (OperationCanceledException) when (
                 _runCancellation.IsCancellationRequested)
@@ -902,7 +920,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
     private async Task PushTelemetryTurnAsync(
         bool startup,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool recovery = false)
     {
         var gateEntered = startup
             ? await WaitForGroundedTurnGateAsync(cancellationToken)
@@ -944,8 +963,10 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 ?? throw new InvalidOperationException(
                     "Sodalis grounded context has no thread.");
             var profile = GroundedTurnProfile.For(
-                startup
-                    ? GroundedTurnMode.Startup
+                recovery
+                    ? GroundedTurnMode.Recovery
+                    : startup
+                        ? GroundedTurnMode.Startup
                     : GroundedTurnMode.Heartbeat,
                 _settings);
             var progressTask = _progressStore.LoadAsync(turnCancellation);
@@ -955,20 +976,30 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     openThreadLimit: profile.OpenThreadLimit,
                     cancellationToken: turnCancellation)
                 : Task.FromResult<ExpeditionJournalBriefing>(null!);
-            await Task.WhenAll(progressTask, journalTask);
+            var greetingHistoryTask = startup && !recovery
+                ? _startupGreetingHistoryStore.LoadAsync(turnCancellation)
+                : Task.FromResult(StartupGreetingHistory.Empty);
+            await Task.WhenAll(
+                progressTask,
+                journalTask,
+                greetingHistoryTask);
 
             if (!startup)
             {
                 _sessionTelemetry.RecordAutomaticStarted();
             }
 
-            var direction = _characterDirector.NextDirection();
+            var greetingHistory = await greetingHistoryTask;
+            var direction = startup && !recovery
+                ? SolCharacterDirector.DirectionForSequence(
+                    greetingHistory.Sequence)
+                : _characterDirector.NextDirection();
             var text =
                 _visualLoreContext.BuildTurnGroundingContext(
                     await progressTask,
                     frameAttached: false,
                     journal: await journalTask,
-                    comprehensiveRecap: startup)
+                    comprehensiveRecap: startup && !recovery)
                 + Environment.NewLine
                 + Environment.NewLine
                 + BuildTelemetryContext()
@@ -979,7 +1010,9 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 + Environment.NewLine
                 + _characterDirector.BuildTelemetryTurnPrompt(
                     startup,
-                    direction);
+                    direction,
+                    recovery,
+                    greetingHistory);
             var input = new List<object>
             {
                 new
@@ -1082,6 +1115,14 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 }
 
                 return;
+            }
+
+            if (startup && !recovery)
+            {
+                await _startupGreetingHistoryStore.RecordAsync(
+                    greetingHistory,
+                    response.Text,
+                    turnCancellation);
             }
 
             if (!startup)

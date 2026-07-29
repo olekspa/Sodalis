@@ -9,6 +9,7 @@ public enum GroundedTurnMode
     Look,
     Investigation,
     Startup,
+    Recovery,
 }
 
 public sealed record GroundedTurnProfile(
@@ -70,14 +71,26 @@ public sealed record GroundedTurnProfile(
                 mode,
                 "startup telemetry",
                 settings.OwnedVoiceGroundedModel,
-                "low",
+                "medium",
                 VisualImageDetailSelector.ForStartupTurn(),
                 true,
                 12,
                 8,
-                TimeSpan.FromSeconds(12),
-                50,
-                90),
+                TimeSpan.FromSeconds(20),
+                80,
+                125),
+            GroundedTurnMode.Recovery => new(
+                mode,
+                "recovery telemetry",
+                settings.OwnedVoiceGroundedModel,
+                "low",
+                VisualImageDetailSelector.ForStartupTurn(),
+                true,
+                4,
+                4,
+                TimeSpan.FromSeconds(10),
+                18,
+                40),
             _ => throw new ArgumentOutOfRangeException(nameof(mode)),
         };
 }

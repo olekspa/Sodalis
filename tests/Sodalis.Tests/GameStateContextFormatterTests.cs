@@ -66,12 +66,98 @@ public sealed class GameStateContextFormatterTests
             snapshot, [], status, TimeSpan.FromSeconds(3), Now);
 
         Assert.Contains(
-            "Player: inside ship, at flight controls, underwater, in zero gravity, "
-                + "suffocating, health 60%, oxygen 20%, fuel 15%",
+            "Player: inside ship, in zero gravity, "
+                + "suffocating, oxygen 20%, fuel 15%",
             context);
+        Assert.DoesNotContain("underwater", context);
+        Assert.DoesNotContain("health 60%", context);
         Assert.DoesNotContain("suited", context);
         Assert.DoesNotContain("airborne", context);
         Assert.DoesNotContain("grounded", context);
+    }
+
+    [Fact]
+    public void RoutineWaterContactAndMinorDamageAreNotConversationalHooks()
+    {
+        var baseline = Snapshot(Now.AddSeconds(-1));
+        var snapshot = baseline with
+        {
+            Player = baseline.Player! with
+            {
+                Underwater = true,
+                HealthPercent = 82,
+                OxygenPercent = 100,
+                Suffocating = false,
+            },
+        };
+        var minorDamage = new TelemetryEvent(
+            1,
+            "minor-damage",
+            snapshot.Sequence,
+            Now.AddSeconds(-1),
+            315,
+            "PLAYER_DAMAGED",
+            JsonDocument.Parse(
+                """{"previousHealth":88,"health":82}""")
+                .RootElement
+                .Clone());
+        var status = new OuterWildsTelemetryStatus(
+            true, true, "websocket", Now, Now, snapshot.TimestampUtc,
+            snapshot.Sequence, 1, "0.1.0", null);
+
+        var context = GameStateContextFormatter.Format(
+            snapshot,
+            [minorDamage],
+            status,
+            TimeSpan.FromSeconds(3),
+            Now);
+
+        Assert.DoesNotContain("underwater", context);
+        Assert.DoesNotContain("health 82%", context);
+        Assert.DoesNotContain("player damaged", context);
+    }
+
+    [Fact]
+    public void GenuineDrowningOrSevereDamageStillReachesSol()
+    {
+        var baseline = Snapshot(Now.AddSeconds(-1));
+        var snapshot = baseline with
+        {
+            Player = baseline.Player! with
+            {
+                Underwater = true,
+                HealthPercent = 25,
+                OxygenPercent = 12,
+                Suffocating = true,
+            },
+        };
+        var severeDamage = new TelemetryEvent(
+            1,
+            "severe-damage",
+            snapshot.Sequence,
+            Now.AddSeconds(-1),
+            315,
+            "PLAYER_DAMAGED",
+            JsonDocument.Parse(
+                """{"previousHealth":55,"health":25}""")
+                .RootElement
+                .Clone());
+        var status = new OuterWildsTelemetryStatus(
+            true, true, "websocket", Now, Now, snapshot.TimestampUtc,
+            snapshot.Sequence, 1, "0.1.0", null);
+
+        var context = GameStateContextFormatter.Format(
+            snapshot,
+            [severeDamage],
+            status,
+            TimeSpan.FromSeconds(3),
+            Now);
+
+        Assert.Contains("suffocating", context);
+        Assert.Contains("health 25%", context);
+        Assert.Contains("oxygen 12%", context);
+        Assert.Contains("player damaged", context);
+        Assert.DoesNotContain("underwater", context);
     }
 
     [Fact]
@@ -116,11 +202,97 @@ public sealed class GameStateContextFormatterTests
         var context = GameStateContextFormatter.Format(
             snapshot, [], status, TimeSpan.FromSeconds(3), Now);
 
-        Assert.Contains("Ship alert: damaged; hull breached; reactor critical; autopilot active", context);
+        Assert.Contains("Ship alert: hull breached; reactor critical", context);
+        Assert.DoesNotContain("damaged", context);
+        Assert.Contains("Autopilot destination: The Stranger", context);
+        Assert.DoesNotContain("landing mode", context);
         Assert.DoesNotContain("42m", context);
-        Assert.DoesNotContain("The Stranger", context);
         Assert.DoesNotContain("oxygen 12", context);
         Assert.DoesNotContain("fuel 34", context);
+    }
+
+    [Fact]
+    public void RoutinePilotingRoughLandingAndMinorShipDamageAreOmitted()
+    {
+        var baseline = Snapshot(Now.AddSeconds(-1));
+        var snapshot = baseline with
+        {
+            Player = baseline.Player! with
+            {
+                InsideShip = true,
+                SeatedAtControls = true,
+            },
+            Ship = new TelemetryShipState(
+                true,
+                0,
+                new TelemetryVector3(4, -2, 1),
+                true,
+                false,
+                false,
+                false,
+                true,
+                "The Stranger",
+                true,
+                100,
+                80,
+                ["left landing gear"]),
+        };
+        var componentDamage = new TelemetryEvent(
+            1,
+            "landing-gear-bump",
+            snapshot.Sequence,
+            Now.AddSeconds(-1),
+            315,
+            "SHIP_COMPONENT_DAMAGED",
+            JsonDocument.Parse(
+                """{"component":"left landing gear"}""")
+                .RootElement
+                .Clone());
+        var cockpitEntry = new TelemetryEvent(
+            1,
+            "cockpit-entry",
+            snapshot.Sequence,
+            Now.AddSeconds(-1),
+            315,
+            "PLAYER_ENTERED_COCKPIT",
+            JsonDocument.Parse("{}").RootElement.Clone());
+        var status = new OuterWildsTelemetryStatus(
+            true, true, "websocket", Now, Now, snapshot.TimestampUtc,
+            snapshot.Sequence, 2, "0.1.0", null);
+
+        var context = GameStateContextFormatter.Format(
+            snapshot,
+            [componentDamage, cockpitEntry],
+            status,
+            TimeSpan.FromSeconds(3),
+            Now);
+
+        Assert.Contains("Player: inside ship", context);
+        Assert.DoesNotContain("flight controls", context);
+        Assert.DoesNotContain("Ship alert", context);
+        Assert.Contains("Autopilot destination: The Stranger", context);
+        Assert.DoesNotContain("landing", context);
+        Assert.DoesNotContain("component damaged", context);
+        Assert.DoesNotContain("cockpit", context, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AutopilotWithoutNamedDestinationIsOmitted()
+    {
+        var snapshot = Snapshot(Now.AddSeconds(-1)) with
+        {
+            Ship = new TelemetryShipState(
+                true, 0, null, false, false, false, false,
+                true, null, false, 100, 100, []),
+        };
+        var status = new OuterWildsTelemetryStatus(
+            true, true, "websocket", Now, Now, snapshot.TimestampUtc,
+            snapshot.Sequence, 0, "0.1.0", null);
+
+        var context = GameStateContextFormatter.Format(
+            snapshot, [], status, TimeSpan.FromSeconds(3), Now);
+
+        Assert.DoesNotContain("Autopilot", context);
     }
 
     [Fact]

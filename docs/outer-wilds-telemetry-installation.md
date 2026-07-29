@@ -14,9 +14,13 @@ state, centered target, dialogue, and measured transitions.
 
 ## Installation paths
 
-The public beta supports the current game and current OWML. Sodalis discovers
-Steam app `753640`, Epic manifests, and the current Mod Manager layout; the
-first-run wizard supplies file pickers when detection is inconclusive.
+The public beta supports the current game and current OWML. Sodalis first
+enumerates installed Mod Manager/OWML roots, reads each launcher's configured
+game executable, and prefers the loader version matching the game installation.
+It then falls back to Steam app `753640` and Epic manifests. When both valid
+executables are found, first run completes automatically; otherwise the setup
+wizard supplies guarded file pickers. A picker failure is reported in the
+wizard instead of terminating the tray.
 
 Typical per-user paths:
 
