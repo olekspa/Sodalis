@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Sodalis.Personality;
 
-public sealed record SolConversationContinuityEvaluation(
+public sealed record MicaConversationContinuityEvaluation(
     string OpeningKey,
     string? VocalizationKey,
     string? ExpletiveKey,
@@ -16,15 +16,15 @@ public sealed record SolConversationContinuityEvaluation(
     int AdjustedQualityScore,
     string? Correction);
 
-public sealed partial class SolConversationQualityTracker
+public sealed partial class MicaConversationQualityTracker
 {
     private const int HistoryLimit = 6;
     private readonly object _gate = new();
     private readonly Queue<TurnFingerprint> _history = new();
 
-    public SolConversationContinuityEvaluation EvaluateAndRemember(
+    public MicaConversationContinuityEvaluation EvaluateAndRemember(
         string text,
-        SolResponseEvaluation response)
+        MicaResponseEvaluation response)
     {
         lock (_gate)
         {
@@ -113,7 +113,7 @@ public sealed partial class SolConversationQualityTracker
                 adjustedQualityScore -= 10;
                 corrections.Add(
                     "Three consecutive turns ended by handing the conversational work back to "
-                    + "the traveler. End the next turn with Sol’s opinion, prediction, or chosen experiment.");
+                    + "the traveler. End the next turn with Mica’s opinion, prediction, or chosen experiment.");
             }
 
             if (expressiveDrought)
@@ -147,7 +147,7 @@ public sealed partial class SolConversationQualityTracker
             var combinedCorrection = CombineCorrections(
                 response.Correction,
                 continuityCorrection);
-            return new SolConversationContinuityEvaluation(
+            return new MicaConversationContinuityEvaluation(
                 fingerprint.OpeningKey,
                 fingerprint.VocalizationKey,
                 fingerprint.ExpletiveKey,
@@ -186,7 +186,7 @@ public sealed partial class SolConversationQualityTracker
 
     private static TurnFingerprint CreateFingerprint(
         string text,
-        SolResponseEvaluation response)
+        MicaResponseEvaluation response)
     {
         var normalized = text.Trim();
         var vocalization = OpeningVocalization().Match(normalized);

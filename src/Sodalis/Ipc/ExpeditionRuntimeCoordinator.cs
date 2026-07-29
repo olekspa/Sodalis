@@ -95,7 +95,7 @@ public sealed class ExpeditionRuntimeCoordinator
                 ? voice.LastVisualTurnAt is not null
                     ? BuildReadyMessage(
                         telemetry,
-                        "Outer Wilds, the camera feed, and Sodalis-owned Voice are ready; Sol's grounded greeting has started.")
+                        "Outer Wilds, the camera feed, and Sodalis-owned Voice are ready; Mica's grounded greeting has started.")
                     : BuildReadyMessage(
                         telemetry,
                         "Outer Wilds is foregrounded and Sodalis-owned Voice is active; the initial visual greeting will retry automatically.")
@@ -190,7 +190,7 @@ public sealed class ExpeditionRuntimeCoordinator
                 && game.Closed
                 && game.LauncherClosed;
             var message = errors.Count == 0
-                ? "Outer Wilds, the configured OWML launcher, Sol's Voice session, "
+                ? "Outer Wilds, the configured OWML launcher, Mica's Voice session, "
                     + "expedition audio, visual capture, telemetry, and the Sodalis "
                     + "tray are shutting down."
                 : "The expedition shutdown encountered: " + string.Join("; ", errors);
@@ -290,7 +290,7 @@ public sealed class ExpeditionRuntimeCoordinator
                     ? ", and this profile's saved discoveries are synchronized."
                     : "; saved progress is still loading and will synchronize automatically.")
             : $"{readyMessage} Telemetry has not produced a fresh snapshot yet; "
-                + "Sol will use visual grounding until it reconnects automatically.";
+                + "Mica will use visual grounding until it reconnects automatically.";
     }
 
     private sealed record TelemetryLaunchStatus(

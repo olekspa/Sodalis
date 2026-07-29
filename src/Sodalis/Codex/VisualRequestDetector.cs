@@ -49,7 +49,7 @@ public static partial class VisualRequestDetector
     private static partial Regex InvestigationWord();
 
     [GeneratedRegex(
-        @"^\s*(?:(?:hey|okay|ok)[,\s]+)*(?:sol[,\s]+)?"
+        @"^\s*(?:(?:hey|okay|ok)[,\s]+)*(?:mica[,\s]+)?"
         + @"(?:(?:please|let'?s)[,\s]+)*(?:invest[\s-]*(?:a[\s-]*)?gate)"
         + @"[\s.!?…]*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

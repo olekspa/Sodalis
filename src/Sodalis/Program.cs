@@ -173,7 +173,7 @@ internal static class Program
                 "No Sodalis frame is available for the visual app-server smoke test.");
         var settings = AppSettings.Load(paths.SettingsFile);
         var log = new AppLog(paths, "appserver-visual-smoke");
-        var characterDirector = new SolCharacterDirector();
+        var characterDirector = new MicaCharacterDirector();
         var visualLoreContext = new PrivateVisualLoreContext(paths);
         var progress = await new ExpeditionProgressStore(paths).LoadAsync();
         var initialDirection = characterDirector.NextDirection();
@@ -354,7 +354,7 @@ internal static class Program
                 completion.TrySetCanceled();
             },
             outputStarted);
-        var reply = SolSpeechGuard.Sanitize(await codexReply.Task);
+        var reply = MicaSpeechGuard.Sanitize(await codexReply.Task);
         if (investigation)
         {
             var wordCount = reply.Split(

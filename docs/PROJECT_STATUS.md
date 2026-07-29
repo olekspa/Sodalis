@@ -41,7 +41,7 @@ Each startup and speech-onset update also carries a bounded private DLC guidance
 packet: recent confirmed progress, open investigation threads, up to four deep
 current-location lore/walkthrough/secret excerpts, and one additional
 objective-selected excerpt. Location packets are cached in memory and duplicate
-packets are suppressed for five minutes. Sol uses canonical solutions privately,
+packets are suppressed for five minutes. Mica uses canonical solutions privately,
 then asks a specific theory question or offers one spoiler-safe observation or
 experiment that advances the active puzzle.
 Startup and heartbeat turns contain no `localImage`. Phrases such as “look at
@@ -69,7 +69,7 @@ complaining about visual access; only the grounded answer is spoken.
 The tray has no passive screenshot watcher, global visual hotkey, or virtual
 audio relay. The current 8–18 second opportunity cadence, 24-second hard
 maximum, and conversational-floor arbitration drive
-telemetry-only proactive reactions; Sol may remain silent when current state is
+telemetry-only proactive reactions; Mica may remain silent when current state is
 stale, unchanged, or too low-value to justify airtime.
 
 ## July 27 objective telemetry path
@@ -87,7 +87,7 @@ The raw protocol still carries complete ship and cockpit state for diagnostics,
 but routine model-facing context omits cockpit transitions, seated state, ship
 distance/location, landing mode, generic damage, damaged components, oxygen,
 and fuel. A named autopilot destination remains useful intent; only critical
-ship alerts reach Sol.
+ship alerts reach Mica.
 
 Outer Wilds Mod Manager 0.15.7 and current OWML 2.16.2 remain installed. The
 local game reports `1.1.10.47`, so Sodalis uses a separate official OWML 2.1.0
@@ -106,7 +106,7 @@ listed separately in `outer-wilds-telemetry-installation.md`.
 
 ## Project idea
 
-Sodalis is a local Windows companion for exploring **Outer Wilds** with Sol, an original female Hearthian xenoscientist. The intended experience is not a passive game guide. Sol should feel like an equal expedition partner who can hear the traveler, see the current game view, remember what they discovered together, form opinions and theories, volunteer relevant lore and physics, joke, laugh, react emotionally, use occasional clever flirtation, and initiate conversation during quiet exploration.
+Sodalis is a local Windows companion for exploring **Outer Wilds** with Mica, the nonbinary Hearthian apprentice engineer and model-ship builder from Timber Hearth. The intended experience is not a passive game guide. Mica should feel like an equal expedition partner who can hear the traveler, see the current game view, remember what they discovered together, form opinions and theories, volunteer relevant lore and physics, joke, laugh, react emotionally, use occasional clever flirtation, and initiate conversation during quiet exploration.
 
 The project deliberately uses the existing Codex desktop login and Voice capability. It does not require an OpenAI API key or a separately billed Realtime API application.
 
@@ -115,10 +115,10 @@ The project deliberately uses the existing Codex desktop login and Voice capabil
 - Capture a visible borderless Outer Wilds window without the yellow Windows capture border.
 - Preserve useful 4K visual detail while performing scene analysis cheaply.
 - Supply fresh visual evidence on demand and at a randomized proactive cadence.
-- Never interrupt the traveler or Sol while either is speaking.
+- Never interrupt the traveler or Mica while either is speaking.
 - Create real proactive spoken turns instead of requiring the traveler to say “look” repeatedly.
-- Keep Sol unmistakably in character throughout long sessions.
-- Make Sol active, concise unless depth is invited, lore-aware, scientifically explanatory, funny, cute through capable enthusiasm, warm, occasionally and cleverly flirty, and excited by discoveries without monopolizing the radio.
+- Keep Mica unmistakably in character throughout long sessions.
+- Make Mica active, concise unless depth is invited, lore-aware, scientifically explanatory, funny, cute through capable enthusiasm, warm, occasionally and cleverly flirty, and excited by discoveries without monopolizing the radio.
 - Use varied natural vocalizations, laughter, interruptions, thinking sounds, and occasional earned mild expletives without reading stage directions.
 - Avoid “checking,” “let me check,” “one sec,” service narration, generic scenery filler, and passive question-only replies.
 - Protect major future Echoes of the Eye revelations without making ordinary reasoning stiff or evasive.
@@ -159,7 +159,7 @@ The personality system intentionally uses several small layers:
 - Realtime session prompt: compact labeled role, personality, verbosity, preamble, tool, long-context, and evidence rules.
 - Codex thread configuration: generic personality disabled, high verbosity, durable developer instructions, and an 8 KB project-document allowance.
 - V3 initial developer item: fresh character lock at session start.
-- Per-utterance developer refresh: appended after every completed Sol response without creating a new spoken turn.
+- Per-utterance developer refresh: appended after every completed Mica response without creating a new spoken turn.
 - Variation director: rotates natural vocal color, joke target, relationship beat, and optional earned expletive.
 - Adaptive evaluator: scores completed transcripts for service drift, expressive texture, world/physics substance, causality, social presence, passivity, and excess, then corrects the next turn.
 - Cross-turn quality tracker: retains only six compact fingerprints and detects repeated openings, vocal tics, habitual question endings, chronic brevity, and reflexive expletives.
@@ -181,7 +181,7 @@ The personality system intentionally uses several small layers:
 | Configurable frame retention | Implemented | Current default is a 1600-pixel long edge; delivered frames receive separate bounded diagnostic retention. |
 | On-demand investigation capture | Implemented and live-tested | Owned Voice captured and delivered investigation frames during gameplay. |
 | Owned Voice autonomous visual turn | Implemented and transport-tested | Release smoke test completed image → Codex response → realtime speech with existing login. |
-| Quiet-floor interruption prevention | Implemented | Owned Voice monitors traveler input and Sol output before starting a telemetry-driven turn. |
+| Quiet-floor interruption prevention | Implemented | Owned Voice monitors traveler input and Mica output before starting a telemetry-driven turn. |
 | Persistent expedition memory | Implemented | Snapshot and append-only journal stores have automated coverage. |
 | Long-session character refresh | Implemented | V3 developer initial item plus per-completed-utterance developer refresh. |
 | Expressive reaction variation | Implemented | Deterministic rotation with automated uniqueness checks. |
@@ -201,7 +201,7 @@ The repaired release passes automated tests and formatting verification and is p
 
 ### July 27 realtime conversation repair
 
-The second beta showed that every traveler utterance—including “Sol” and “talk to me”—was being routed through a full lore-capable Codex turn before Voice could speak. Logged waits reached roughly 10–19 seconds, while automatic visual turns continued every few seconds and could crowd the conversational floor.
+The second beta showed that every traveler utterance—including “Mica” and “talk to me”—was being routed through a full lore-capable Codex turn before Voice could speak. Logged waits reached roughly 10–19 seconds, while automatic visual turns continued every few seconds and could crowd the conversational floor.
 
 The owned runtime now keeps ordinary conversation in realtime Voice, sends only explicit visual requests through the grounded image path, discards low-confidence proactive scenes, and spaces visual opportunities to 20–45 seconds. The first repair preempted automatic generation at microphone activity onset; the later cadence repair below replaces that overly sensitive behavior. The owned thread also disables the inherited legacy notify command and uses low response verbosity.
 
@@ -245,7 +245,7 @@ Run all verification:
 1. In an ordinary Codex text task with the refreshed Sodalis plugin, ask **“Start our Sodalis expedition.”** The `start_expedition` tool starts the tray, launches or restores Outer Wilds, foregrounds the game, and starts owned Voice.
 2. The manual equivalent is to start `Sodalis Companion`, right-click its tray icon, and select **Start Sodalis-owned Voice**. A minimized game is restored automatically, and a missing game is launched from the configured executable or Steam URI.
 3. Confirm exactly one telemetry-grounded greeting uses the loaded profile's newest confirmed journal moment and does not claim the progress history is empty.
-4. After Sol finishes, remain quiet through the next 8–18 second opportunity, with its 24-second hard maximum and quiet-floor guard, and confirm any proactive response is telemetry-only.
+4. After Mica finishes, remain quiet through the next 8–18 second opportunity, with its 24-second hard maximum and quiet-floor guard, and confirm any proactive response is telemetry-only.
 5. Speak during the waiting period and confirm the telemetry turn is postponed.
 6. Select **Visual status** to inspect character refresh count, last spoken size, the 0–100 personality-quality score, opening key, repetition repairs, and the latest adaptive correction.
 7. Use **Push telemetry turn to owned Voice now** for an immediate controlled test. Enter and exit the cockpit repeatedly and confirm those transitions remain silent.
@@ -274,7 +274,7 @@ Useful logs:
 
 Microphone PCM remains in memory and is never written to disk.
 
-Complete Voice transcripts are not persisted. During an owned-Voice session the app retains aggregate quality counters and six compact in-memory turn fingerprints. Stopping Voice writes only aggregate session diagnostics; no response body or traveler utterance is included. A short normalized opening key may appear in tray diagnostics or a repair log when Sol repeats it; the response body is not stored.
+Complete Voice transcripts are not persisted. During an owned-Voice session the app retains aggregate quality counters and six compact in-memory turn fingerprints. Stopping Voice writes only aggregate session diagnostics; no response body or traveler utterance is included. A short normalized opening key may appear in tray diagnostics or a repair log when Mica repeats it; the response body is not stored.
 
 ## Known limitations
 

@@ -115,9 +115,9 @@ public sealed class GroundedVoiceTests
     [Theory]
     [InlineData("What do you see right now?")]
     [InlineData("Look")]
-    [InlineData("Hey, Sol, look.")]
+    [InlineData("Hey, Mica, look.")]
     [InlineData("Okay, so look!")]
-    [InlineData("Sol, look at this.")]
+    [InlineData("Mica, look at this.")]
     [InlineData("Are you getting a fresh feed?")]
     [InlineData("Where am I right now?")]
     [InlineData("Can you see that structure?")]
@@ -167,7 +167,7 @@ public sealed class GroundedVoiceTests
     [Theory]
     [InlineData("invest a gate")]
     [InlineData("invest-a-gate")]
-    [InlineData("Sol, invest a gate.")]
+    [InlineData("Mica, invest a gate.")]
     public void LikelyStandaloneAsrVariantsStillReachInvestigation(
         string transcript)
     {
@@ -181,8 +181,8 @@ public sealed class GroundedVoiceTests
     [InlineData("invest")]
     [InlineData("please investi")]
     [InlineData("let's investigat")]
-    [InlineData("Sol, invest a g")]
-    [InlineData("Sol, invest a gate")]
+    [InlineData("Mica, invest a g")]
+    [InlineData("Mica, invest a gate")]
     public void PartialInvestigationTranscriptsCanReserveTheVoiceFloor(
         string transcript)
     {
@@ -225,7 +225,7 @@ public sealed class GroundedVoiceTests
     {
         Assert.Equal(
             VisualRequestMode.None,
-            VisualRequestDetector.Classify("Sol, look at this."));
+            VisualRequestDetector.Classify("Mica, look at this."));
     }
 
     [Theory]

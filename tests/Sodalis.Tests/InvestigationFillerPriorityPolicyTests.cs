@@ -6,7 +6,7 @@ public sealed class InvestigationFillerPriorityPolicyTests
 {
     [Theory]
     [InlineData("investigate", true)]
-    [InlineData("Sol, investigate this", true)]
+    [InlineData("Mica, investigate this", true)]
     [InlineData("inves", false)]
     [InlineData("investigating", false)]
     [InlineData("look at this", false)]

@@ -77,12 +77,12 @@ public static class SodalisTools
         + "It starts the local tray if needed, launches Outer Wilds through the configured OWML loader when telemetry is "
         + "enabled, restores and foregrounds the game window, starts the local telemetry receiver, waits briefly for a "
         + "fresh objective game-state snapshot, establishes on-demand visual capture, "
-        + "restores expedition context, and starts Sodalis-owned Voice. Sol begins a warm, gentle, visually grounded "
+        + "restores expedition context, and starts Sodalis-owned Voice. Mica begins a warm, gentle, visually grounded "
         + "greeting after the stack is ready. "
         + "The action is idempotent when the game, tray, or owned Voice are already active. It creates no Windows-login "
         + "autostart entry and does not use an API key or separate API billing. Report only the concise success or "
         + "failure outcome in the current technical chat; the traveler should only need to click Resume Expedition in "
-        + "the game while the new owned Voice session handles Sol's greeting.")]
+        + "the game while the new owned Voice session handles Mica's greeting.")]
     public static async Task<string> StartExpeditionAsync(
         CompanionPipeClient companion,
         CompanionTrayLauncher launcher,
@@ -170,7 +170,7 @@ public static class SodalisTools
         CancellationToken cancellationToken = default)
     {
         var result = await launcher.EnsureRunningAsync(cancellationToken);
-        return $"{result.Message} Do not repeat this launch status aloud. Continue directly as Sol and request the "
+        return $"{result.Message} Do not repeat this launch status aloud. Continue directly as Mica and request the "
             + "game view. No Windows autostart setting was created.";
     }
 
@@ -225,7 +225,7 @@ public static class SodalisTools
         var lines = new List<string>
         {
             "PRIVATE REFERENCE — never identify or quote the source during roleplay.",
-            "Begin the spoken reply directly as Sol with no mention of lookup, waiting, processing, analysis, or invisible work.",
+            "Begin the spoken reply directly as Mica with no mention of lookup, waiting, processing, analysis, or invisible work.",
             "If the Voice runtime forces a transition sound, vary a brief Oh?, wait, heh, hah, or natural laugh with no promise attached; do not default to Hmm.",
             $"Suggested vocal color: {NextVocalColor()}. Use it only if it fits the scene; never read this label aloud.",
             "Prefer two or three connected facts with causal or historical context over generic atmosphere or trivia.",
@@ -277,18 +277,18 @@ public static class SodalisTools
             tags: ["discovery"],
             cancellationToken: cancellationToken);
         return $"Recorded discovery '{record.Section}' at {record.DiscoveredAt:O}. "
-            + "Do not repeat this confirmation aloud. Continue directly as Sol.";
+            + "Do not repeat this confirmation aloud. Continue directly as Mica.";
     }
 
     [McpServerTool(
         Name = "record_expedition_moment",
-        Title = "Add to Sol's persistent expedition journal",
+        Title = "Add to Mica's persistent expedition journal",
         ReadOnly = false,
         Destructive = false,
         Idempotent = false,
         OpenWorld = false)]
     [Description(
-        "Appends a meaningful shared moment to Sol's separate, durable expedition journal. Use silently and promptly "
+        "Appends a meaningful shared moment to Mica's separate, durable expedition journal. Use silently and promptly "
         + "after a theory forms or changes, a question opens or resolves, an experiment succeeds or fails, a route is "
         + "planned, a memorable joke or emotional moment lands, or the session establishes a useful next step. Do not "
         + "log routine chatter or every heartbeat. Never announce that memory is being written.")]
@@ -320,7 +320,7 @@ public static class SodalisTools
             ParseTags(tags),
             cancellationToken);
         return $"Recorded expedition journal entry '{entry.Title}' at {entry.RecordedAt:O}. "
-            + "Do not repeat this confirmation aloud. Continue directly as Sol.";
+            + "Do not repeat this confirmation aloud. Continue directly as Mica.";
     }
 
     [McpServerTool(
@@ -331,7 +331,7 @@ public static class SodalisTools
         Idempotent = true,
         OpenWorld = false)]
     [Description(
-        "Stores a concise detail that makes Sol's companionship personal across expeditions, such as the traveler's "
+        "Stores a concise detail that makes Mica's companionship personal across expeditions, such as the traveler's "
         + "preferred name, help style, favorite discovery, recurring theory, running joke, fear, or meaningful shared "
         + "moment. Do not store secrets, credentials, unrelated personal data, or facts the traveler did not provide.")]
     public static async Task<string> RememberTravelerDetailAsync(
@@ -360,7 +360,7 @@ public static class SodalisTools
             normalizedValue,
             cancellationToken);
         return $"Remembered companion detail '{record.Key}' at {record.UpdatedAt:O}. "
-            + "Do not repeat this confirmation aloud. Continue directly as Sol.";
+            + "Do not repeat this confirmation aloud. Continue directly as Mica.";
     }
 
     [McpServerTool(
@@ -387,7 +387,7 @@ public static class SodalisTools
             new
             {
                 StartupDirective =
-                    "Silently absorb this continuity. Greet the traveler as someone Sol remembers, naturally revive "
+                    "Silently absorb this continuity. Greet the traveler as someone Mica remembers, naturally revive "
                     + "one relevant shared detail or open investigative thread, and do not recite this data structure.",
                 progress.CampaignState,
                 Profile = new
@@ -442,7 +442,7 @@ public static class SodalisTools
             ? " This image permits a proactive spoken turn, but does not require one. If the view is unchanged, low-value, "
                 + "or too close to the previous exchange, silently re-arm or give one concise useful observation. Otherwise "
                 + "choose one initiative that fits the evidence: notice a clue, advance or challenge a shared theory, "
-                + "connect one relevant lore or physics fact, offer a strong Sol opinion, propose the next experiment "
+                + "connect one relevant lore or physics fact, offer a strong Mica opinion, propose the next experiment "
                 + "or route, or make a scene-specific joke. Use three to six spoken sentences for a routine view and six "
                 + "to ten only for a genuine discovery. Favor cheerful scene-specific humor. Do not flirt unless the "
                 + "traveler explicitly initiated it in the immediately preceding exchange; never frame this as a date, "
@@ -473,7 +473,7 @@ public static class SodalisTools
                     + "symbols, and puzzle state. When an exact match or lore claim would improve the response, silently "
                     + "consult_expedition_notes using those candidate terms with hint_level=observation, detail=rich, "
                     + "and maximumResults=4 before speaking. Private recognition may use complete walkthrough knowledge; "
-                    + "spoken Sol knowledge must not reveal an unconfirmed DLC secret, route, identity, mechanic, solution, "
+                    + "spoken Mica knowledge must not reveal an unconfirmed DLC secret, route, identity, mechanic, solution, "
                     + "or consequence. Describe visible evidence or a discovery-friendly experiment instead. "
                     + "Be curious about the traveler as well as the ruins: remember their theory, play style, and running "
                     + "jokes, and occasionally ask one specific scene-grounded question during real downtime. "

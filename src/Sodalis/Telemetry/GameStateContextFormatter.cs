@@ -12,7 +12,8 @@ public static class GameStateContextFormatter
         OuterWildsTelemetryStatus status,
         TimeSpan staleAfter,
         DateTimeOffset now,
-        DateTimeOffset? evidenceTimestamp = null)
+        DateTimeOffset? evidenceTimestamp = null,
+        bool includeIdentityEvidence = true)
     {
         var builder = new StringBuilder();
         builder.AppendLine("[OUTER WILDS LIVE TELEMETRY — private objective state]");
@@ -70,7 +71,10 @@ public static class GameStateContextFormatter
                 : snapshot.Tools.ActiveTool + " (raised)");
         AppendValue(builder, "Held item", snapshot.Tools?.HeldItem);
         AppendLookTarget(builder, snapshot.Interaction);
-        AppendIdentityEvidence(builder, snapshot.Location, snapshot.Interaction);
+        if (includeIdentityEvidence)
+        {
+            AppendIdentityEvidence(builder, snapshot.Interaction);
+        }
         AppendShip(builder, snapshot.Ship);
         AppendAutopilotDestination(builder, snapshot.Ship);
         AppendValue(
@@ -207,7 +211,7 @@ public static class GameStateContextFormatter
         // Routine posture, water contact, suit state, ground contact, and healthy
         // resource percentages are deliberately excluded. A normal jump or swim
         // must not become an expedition emergency, and default/negative state
-        // should not give Sol conversational hooks that pull her away from the
+        // should not give Mica conversational hooks that pull them away from the
         // current clue. Genuine drowning remains visible through suffocation and
         // critically low oxygen; serious injury remains visible through health.
         if (parts.Count > 0)
@@ -236,18 +240,21 @@ public static class GameStateContextFormatter
 
     private static void AppendIdentityEvidence(
         StringBuilder builder,
-        TelemetryLocationState? location,
         TelemetryInteractionState? interaction)
     {
         var conversationPartner = interaction?.ConversationPartner?.Trim();
         if (interaction?.DialogueActive is true
             && !string.IsNullOrWhiteSpace(conversationPartner))
         {
+            var identityGuidance = IsMica(conversationPartner)
+                ? "This is Mica's in-game Village self. Self-recognize in first person, "
+                    + "then share one concise personal detail."
+                : "This canonical name may be stated confidently.";
             AppendValue(
                 builder,
                 "Identity evidence",
                 $"DIRECT: active conversation partner is {conversationPartner}. "
-                + "This canonical name may be stated confidently.");
+                + identityGuidance);
             return;
         }
 
@@ -264,12 +271,16 @@ public static class GameStateContextFormatter
                 "direct",
                 StringComparison.OrdinalIgnoreCase))
         {
+            var identityGuidance = IsMica(targetName)
+                ? ". This is Mica's in-game Village self. Self-recognize in first "
+                    + "person, then share one concise personal detail."
+                : ". State the name confidently.";
             AppendValue(
                 builder,
                 "Identity evidence",
                 $"DIRECT: center target is canonical NPC {targetName}"
                 + FormatIdentityBasis(interaction)
-                + ". State the name confidently.");
+                + identityGuidance);
             return;
         }
 
@@ -324,26 +335,13 @@ public static class GameStateContextFormatter
             return;
         }
 
-        var preciseLocation = !string.IsNullOrWhiteSpace(location?.Subsector)
-            || (!string.IsNullOrWhiteSpace(location?.Area)
-                && location.AreaBasis?.Contains(
-                    "approximate",
-                    StringComparison.OrdinalIgnoreCase) is not true);
-        AppendValue(
-            builder,
-            "Identity evidence",
-            preciseLocation
-                ? "LOCATION-ONLY: no NPC is directly targeted. If the traveler "
-                    + "asks who someone is, exact location and full game knowledge "
-                    + "may support one explicitly tentative candidate, but require "
-                    + "an interaction clue before certainty. Speak entirely in-world: "
-                    + "never mention IDs, target data, tracking, or detection."
-                : "INSUFFICIENT: no canonical NPC target and location is broad or "
-                    + "approximate. Do not guess a name. Say naturally that you cannot "
-                    + "quite tell who the traveler means, then ask them to face the "
-                    + "person or step close enough for the talk prompt. Never mention "
-                    + "IDs, target data, tracking, detection, or missing telemetry.");
+        // No resolved NPC means there is no identity information worth injecting.
+        // A negative instruction here caused greetings and proactive turns to turn
+        // into unsolicited camera and identity complaints.
     }
+
+    private static bool IsMica(string? name) =>
+        string.Equals(name?.Trim(), "Mica", StringComparison.OrdinalIgnoreCase);
 
     private static string FormatIdentityBasis(
         TelemetryInteractionState? interaction) =>
@@ -378,7 +376,7 @@ public static class GameStateContextFormatter
         // autopilot, landing mode, generic damage, damaged components, oxygen,
         // and fuel are deliberately excluded. Normal flight, rough landings,
         // upside-down parking, and minor collisions are flavor, not emergencies.
-        // Only unequivocally critical ship state is useful enough to reach Sol.
+        // Only unequivocally critical ship state is useful enough to reach Mica.
         if (parts.Count > 0)
         {
             AppendValue(builder, "Ship alert", string.Join("; ", parts));

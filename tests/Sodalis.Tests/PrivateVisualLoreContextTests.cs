@@ -24,7 +24,7 @@ public sealed class PrivateVisualLoreContextTests
         Assert.DoesNotContain("FORBIDDEN ARCHIVE", instructions);
         Assert.DoesNotContain("hidden route that must never", instructions);
         Assert.Contains("PRIVATE RECOGNITION", instructions);
-        Assert.Contains("SOL'S SPOKEN EXPEDITION KNOWLEDGE", instructions);
+        Assert.Contains("MICA'S SPOKEN EXPEDITION KNOWLEDGE", instructions);
         Assert.Contains("must not expose an undiscovered", instructions);
         Assert.Equal(Corpus.Trim().Length, context.CorpusCharacterCount);
     }
@@ -167,7 +167,7 @@ public sealed class PrivateVisualLoreContextTests
         Assert.Contains("Working theories", grounding);
         Assert.Contains("The sealed object", grounding);
         Assert.Contains("Freely name", grounding);
-        Assert.Contains("Do not make Sol rediscover known information", grounding);
+        Assert.Contains("Do not make Mica rediscover known information", grounding);
         Assert.Contains("diagnostic logs", grounding);
         Assert.Contains("Startup greeting mode", recapGrounding);
         Assert.Contains("single newest confirmed journal anchor", recapGrounding);

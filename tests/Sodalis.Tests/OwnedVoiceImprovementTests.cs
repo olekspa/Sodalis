@@ -109,7 +109,7 @@ public sealed class OwnedVoiceImprovementTests
                     ImageWidth: 1600,
                     ImageHeight: 1254,
                     ImageBytes: 245760));
-            var quality = new SolSessionQualityMetrics().GetSnapshot();
+            var quality = new MicaSessionQualityMetrics().GetSnapshot();
             var summary = telemetry.Complete(quality, DateTimeOffset.UtcNow);
             var store = new OwnedVoiceSessionSummaryStore(
                 paths,

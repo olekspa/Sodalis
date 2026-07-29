@@ -62,6 +62,27 @@ public sealed class GameStateContextFormatterTests
     }
 
     [Fact]
+    public void CanonicalMicaTargetProducesSelfRecognitionEvidence()
+    {
+        var baseline = Snapshot(Now.AddSeconds(-1));
+        var snapshot = baseline with
+        {
+            Interaction = baseline.Interaction! with
+            {
+                LookTargetName = "Mica",
+                LookTargetIdentityConfidence = "direct",
+                LookTargetIdentityBasis =
+                    "CharacterDialogueTree canonical character name",
+            },
+        };
+        var context = Format(snapshot);
+
+        Assert.Contains("canonical NPC Mica", context);
+        Assert.Contains("Mica's in-game Village self", context);
+        Assert.Contains("Self-recognize in first person", context);
+    }
+
+    [Fact]
     public void ActiveConversationPartnerOutranksLookTargetInference()
     {
         var baseline = Snapshot(Now.AddSeconds(-1));
@@ -163,7 +184,7 @@ public sealed class GameStateContextFormatterTests
     }
 
     [Fact]
-    public void PreciseLocationWithoutNpcAllowsOnlyTentativeInference()
+    public void MissingNpcProducesNoIdentityInstruction()
     {
         var baseline = Snapshot(Now.AddSeconds(-1));
         var snapshot = baseline with
@@ -176,9 +197,29 @@ public sealed class GameStateContextFormatterTests
         };
         var context = Format(snapshot);
 
-        Assert.Contains("Identity evidence: LOCATION-ONLY", context);
-        Assert.Contains("one explicitly tentative candidate", context);
-        Assert.Contains("never mention IDs", context);
+        Assert.DoesNotContain("Identity evidence:", context);
+        Assert.DoesNotContain("talk prompt", context);
+        Assert.DoesNotContain("face the person", context);
+    }
+
+    [Fact]
+    public void IdentityEvidenceCanBeExcludedFromProactiveContext()
+    {
+        var snapshot = Snapshot(Now.AddSeconds(-1));
+        var status = new OuterWildsTelemetryStatus(
+            true, true, "websocket", Now, Now, snapshot.TimestampUtc,
+            snapshot.Sequence, 0, "0.1.0", null);
+
+        var context = GameStateContextFormatter.Format(
+            snapshot,
+            [],
+            status,
+            TimeSpan.FromSeconds(3),
+            Now,
+            includeIdentityEvidence: false);
+
+        Assert.Contains("Looking at: Riebeck (NPC)", context);
+        Assert.DoesNotContain("Identity evidence:", context);
     }
 
     [Fact]
@@ -259,7 +300,7 @@ public sealed class GameStateContextFormatterTests
     }
 
     [Fact]
-    public void GenuineDrowningOrSevereDamageStillReachesSol()
+    public void GenuineDrowningOrSevereDamageStillReachesMica()
     {
         var baseline = Snapshot(Now.AddSeconds(-1));
         var snapshot = baseline with

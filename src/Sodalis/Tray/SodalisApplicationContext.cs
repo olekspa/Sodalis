@@ -137,7 +137,7 @@ public sealed class SodalisApplicationContext : ApplicationContext
         }
 
         var confirmation = MessageBox.Show(
-            "Reset Sol's journal, companion memories, and cached progress for the current "
+            "Reset Mica's journal, companion memories, and cached progress for the current "
                 + "Outer Wilds profile?\n\nThe game save will not be changed. A timestamped "
                 + "backup will be kept.",
             "Reset current profile companion data",
@@ -160,7 +160,7 @@ public sealed class SodalisApplicationContext : ApplicationContext
             _notifyIcon.ShowBalloonTip(
                 5000,
                 "Current profile reset",
-                $"Sol's data was reset. Backup retained in {backup}.",
+                $"Mica's data was reset. Backup retained in {backup}.",
                 ToolTipIcon.Info);
         }
         catch (Exception exception)
@@ -182,7 +182,7 @@ public sealed class SodalisApplicationContext : ApplicationContext
             _notifyIcon.ShowBalloonTip(
                 2200,
                 "Visual event marked",
-                $"{frame.Width}×{frame.Height} frame ready for Sol.",
+                $"{frame.Width}×{frame.Height} frame ready for Mica.",
                 ToolTipIcon.Info);
         }
         catch (Exception exception)
@@ -259,7 +259,7 @@ public sealed class SodalisApplicationContext : ApplicationContext
                 _notifyIcon.ShowBalloonTip(
                     3500,
                     "Sodalis-owned Voice started",
-                    "Sol now owns the realtime session and receives live game-state telemetry.",
+                    "Mica now owns the realtime session and receives live game-state telemetry.",
                     ToolTipIcon.Info);
             }
         }
@@ -286,7 +286,7 @@ public sealed class SodalisApplicationContext : ApplicationContext
             _notifyIcon.ShowBalloonTip(
                 2200,
                 "Telemetry turn pushed",
-                "Fresh objective game state is now a proactive Sol turn.",
+                "Fresh objective game state is now a proactive Mica turn.",
                 ToolTipIcon.Info);
         }
         catch (Exception exception)

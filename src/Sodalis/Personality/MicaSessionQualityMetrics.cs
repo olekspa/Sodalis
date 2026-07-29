@@ -1,6 +1,6 @@
 namespace Sodalis.Personality;
 
-public sealed record SolSessionQualitySnapshot(
+public sealed record MicaSessionQualitySnapshot(
     int EvaluatedTurns,
     int SubstantiveTurns,
     int LoreAndCausalityTurns,
@@ -15,7 +15,7 @@ public sealed record SolSessionQualitySnapshot(
     int ConciseInformationDenseTurns,
     double AverageSubstanceMarkersPerTurn);
 
-public sealed class SolSessionQualityMetrics
+public sealed class MicaSessionQualityMetrics
 {
     private readonly object _gate = new();
     private int _evaluatedTurns;
@@ -32,9 +32,9 @@ public sealed class SolSessionQualityMetrics
     private int _conciseInformationDenseTurns;
     private int _substanceMarkerTotal;
 
-    public SolSessionQualitySnapshot Observe(
-        SolResponseEvaluation response,
-        SolConversationContinuityEvaluation continuity)
+    public MicaSessionQualitySnapshot Observe(
+        MicaResponseEvaluation response,
+        MicaConversationContinuityEvaluation continuity)
     {
         lock (_gate)
         {
@@ -80,7 +80,7 @@ public sealed class SolSessionQualityMetrics
         }
     }
 
-    public SolSessionQualitySnapshot GetSnapshot()
+    public MicaSessionQualitySnapshot GetSnapshot()
     {
         lock (_gate)
         {
@@ -108,7 +108,7 @@ public sealed class SolSessionQualityMetrics
         }
     }
 
-    private SolSessionQualitySnapshot SnapshotUnsafe() =>
+    private MicaSessionQualitySnapshot SnapshotUnsafe() =>
         new(
             _evaluatedTurns,
             _substantiveTurns,

@@ -86,7 +86,7 @@ Every snapshot has:
 
 Vectors are `{ "x": number, "y": number, "z": number }`. Percentages are
 normalized `0..100`. Coordinates are diagnostic context and should normally
-be translated into human-readable location names before reaching Sol.
+be translated into human-readable location names before reaching Mica.
 `area` adds district-level positioning when the game's generic sector detector
 is too coarse. On the Stranger and in its connected dream regions this is a
 nearest-anchor estimate labeled by `areaBasis`; `dreamEntryArea` is the exact

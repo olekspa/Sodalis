@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Sodalis.Personality;
 
-public static partial class SolSpeechGuard
+public static partial class MicaSpeechGuard
 {
     private static readonly string[] EnvelopePrefixes =
     [

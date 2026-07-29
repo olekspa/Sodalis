@@ -21,7 +21,7 @@ Minimal prompt:
 > ask before running the installer or changing plugins, and do not request an
 > API key.
 
-Sodalis is a Windows companion for playing **Outer Wilds** with Sol in Codex Voice. Its OWML telemetry mod supplies precise objective game state for realtime conversation and proactive reactions. A fresh screenshot is used only when the traveler says the exact word **“investigate”**, providing visual appearance and uninstrumented details for that one deep turn.
+Sodalis is a Windows companion for playing **Outer Wilds** with Mica in Codex Voice. Its OWML telemetry mod supplies precise objective game state for realtime conversation and proactive reactions. A fresh screenshot is used only when the traveler says the exact word **“investigate”**, providing visual appearance and uninstrumented details for that one deep turn.
 
 - a fully proactive Sodalis-owned Codex Voice session with on-demand visual investigation.
 
@@ -41,10 +41,10 @@ Frames stay in a small local ring buffer. They leave the machine only when suppl
 - A current-user named-pipe bridge between the tray and Codex-launched MCP process.
 - Screenshot capture retained for owned-Voice investigation and tray diagnostics; ordinary phrases and heartbeats remain telemetry-only.
 - Spoiler-aware lore retrieval, durable discovery tracking, expedition journaling, and traveler/relationship memory.
-- Extensive Sol characterization in [AGENTS.md](AGENTS.md) and the personal `sodalis` plugin.
+- Extensive Mica characterization in [AGENTS.md](AGENTS.md) and the personal `sodalis` plugin.
 - A Sodalis-owned Codex Voice mode that uses the installed Codex app-server and WebRTC under the existing ChatGPT/Codex login. It needs no API key, answers ordinary conversation directly through realtime Voice, injects fresh telemetry at speech and important events, runs telemetry-only proactive turns on its quiet cadence, and reserves `localImage` for `investigate`.
 - Microphone activity detection plus a conversation-aware 1.5–3 second quiet floor so proactive turns back off during rapid dialogue without becoming sluggish during quiet exploration.
-- A restrained personality director for owned Voice. It disables the generic Codex personality, refreshes Sol after detected drift or every eighth completed reply, and rotates optional vocal color, humor target, social warmth, and earned expletives without turning them into quotas.
+- A restrained personality director for owned Voice. It disables the generic Codex personality, refreshes Mica after detected drift or every eighth completed reply, and rotates optional vocal color, humor target, social warmth, and earned expletives without turning them into quotas.
 - Adaptive personality evaluation. Service-assistant language, spoken stage directions, overlong replies, excessive romantic flirting, generic fact-light monologues, question-dominated passivity, repeated openings or vocal tics, and reflexive expletives produce a targeted correction for the next turn. Concise replies are explicitly accepted. Tray status exposes the quality score and latest measurements.
 - A final speech guard that removes forbidden process narration and spoken stage labels, and suppresses recently repeated vocal openings, before Codex-generated visual responses are handed to the realtime speaker.
 
@@ -74,7 +74,7 @@ This path gives Sodalis direct ownership of the Voice session, live telemetry co
 1. From an ordinary Codex text task with the refreshed Sodalis plugin, say **“Start the expedition.”** The tool starts the tray, launches or restores Outer Wilds, foregrounds it, establishes the camera feed and persistent context, and connects owned Voice.
 2. Alternatively, launch Outer Wilds and right-click the tray icon, then select **Start Sodalis-owned Voice**. The same launcher now restores a minimized game automatically.
 3. After telemetry resolves the loaded player profile and its persistent history, one grounded telemetry-only greeting recalls the newest confirmed journal moment and the newest open investigative thread. At the game menu, your only intended manual step is clicking **Resume Expedition**.
-4. Ordinary conversation stays on the low-latency realtime path. “Look at this,” “can you see this?”, “what is that?”, “where am I?”, target questions, and feed questions are ordinary realtime phrases answered from fresh telemetry and shared context; they do not capture screenshots. A randomized 8–18 second telemetry opportunity, with a 24-second hard maximum, waits for the conversational floor and may react to a meaningful location, target, interaction, danger, tool, named autopilot destination, signal, probe, dialogue, discovery, loop, or world-event change. Routine cockpit transitions, swimming, landing, minor damage, and unchanged state are suppressed; Sol may remain silent when nothing useful changed. The exact word **“investigate”** is the sole screenshot trigger and activates one high-detail 100–150 word examination. No synonym or other visual phrase activates it.
+4. Ordinary conversation stays on the low-latency realtime path. “Look at this,” “can you see this?”, “what is that?”, “where am I?”, target questions, and feed questions are ordinary realtime phrases answered from fresh telemetry and shared context; they do not capture screenshots. A randomized 8–18 second telemetry opportunity, with a 24-second hard maximum, waits for the conversational floor and may react to a meaningful location, target, interaction, danger, tool, named autopilot destination, signal, probe, dialogue, discovery, loop, or world-event change. Routine cockpit transitions, swimming, landing, minor damage, and unchanged state are suppressed; Mica may remain silent when nothing useful changed. The exact word **“investigate”** is the sole screenshot trigger and activates one high-detail 100–150 word examination. No synonym or other visual phrase activates it.
 5. Use **Push telemetry turn to owned Voice now** in the tray when testing cadence and proactive personality.
 
 The owned session uses Windows' default playback device. Its microphone is selected by `ownedVoicePhysicalMicrophoneContains` in [config/sodalis.settings.json](config/sodalis.settings.json).
@@ -84,7 +84,7 @@ The realtime thread deliberately uses Codex personality `none`, `model_verbosity
 The distributable plugin source is in `plugins/sodalis`. The installer can add
 `olekspa/Sodalis` as a Codex marketplace and enable the plugin only with
 explicit consent. Restart Codex Desktop afterward. Its skill is explicit-only
-so ordinary Codex tasks do not become Sol expeditions.
+so ordinary Codex tasks do not become Mica expeditions.
 
 ## Tool behavior
 
@@ -94,7 +94,7 @@ so ordinary Codex tasks do not become Sol expeditions.
 - `start_expedition` idempotently starts the tray and telemetry receiver, launches or restores Outer Wilds through OWML when telemetry is enabled, waits briefly for a fresh objective-state snapshot, foregrounds the window, establishes vision and continuity, and starts Sodalis-owned Voice from the canonical **“start the expedition”** text request. It refuses to silently launch an unmodded session when the configured OWML loader is missing.
 - `stop_expedition` idempotently ends Voice and audio, closes Outer Wilds and the exact configured OWML launcher with bounded force-close fallbacks, stops capture and telemetry, returns a complete shutdown result, and then exits the tray from the canonical **“stop expedition”** text request.
 - `consult_expedition_notes` retrieves small private excerpts from `outer_wilds_complete_lore_and_walkthrough.txt`.
-- Lore help is permanently capped at observation-level nudges for unresolved content. Confirmed discoveries, prior conversation, expedition journal history, shown ship-log facts, and traveler memories remain freely discussable so Sol’s shared knowledge advances across expeditions.
+- Lore help is permanently capped at observation-level nudges for unresolved content. Confirmed discoveries, prior conversation, expedition journal history, shown ship-log facts, and traveler memories remain freely discussable so Mica’s shared knowledge advances across expeditions.
 - `record_discovery` writes only confirmed discoveries.
 - `record_expedition_moment` appends meaningful theories, questions, experiments, routes, next steps, jokes, reflections, and recaps.
 - `remember_traveler_detail` stores concise preferences, names, running jokes, favorite discoveries, and shared moments.
@@ -163,9 +163,9 @@ Gameplay acceptance:
 
 1. Start the tray and verify telemetry connects; screenshot capture should remain idle until `investigate` or an explicit tray diagnostic.
 2. For the preferred path, select **Start Sodalis-owned Voice** and confirm exactly one telemetry-grounded greeting uses the newest confirmed journal moment/open thread, never says the progress record is empty, and contains no invented visual claims.
-3. Stay silent through two telemetry opportunities and confirm proactive speech waits until Sol and the traveler have both been quiet for at least 1.5 seconds; unchanged or low-value state may remain silent.
-4. Hold a rapid conversation and confirm the quiet floor expands to 3 seconds. A meaningful early utterance should cancel a new automatic turn; a one- or two-word sound, or speech after the five-second preparation commitment point, should let Sol finish.
-5. During a grounded response, confirm a cough or short acknowledgment does not interrupt Sol while sustained speech of roughly 1.2 seconds deliberately opens barge-in.
+3. Stay silent through two telemetry opportunities and confirm proactive speech waits until Mica and the traveler have both been quiet for at least 1.5 seconds; unchanged or low-value state may remain silent.
+4. Hold a rapid conversation and confirm the quiet floor expands to 3 seconds. A meaningful early utterance should cancel a new automatic turn; a one- or two-word sound, or speech after the five-second preparation commitment point, should let Mica finish.
+5. During a grounded response, confirm a cough or short acknowledgment does not interrupt Mica while sustained speech of roughly 1.2 seconds deliberately opens barge-in.
 6. Say “look at this,” “can you see this?”, and “where am I” and confirm all remain realtime telemetry turns with no screenshot. Then say `investigate` and confirm exactly one fresh high-detail frame is captured.
 7. Use `/mcp` to verify the Sodalis tools, including `start_expedition` and `stop_expedition`.
 8. Check dark rooms, menus, flight, alt-tab recovery, and the Stranger.

@@ -31,7 +31,7 @@ public sealed record SodalisOwnedVoiceStatus(
     int? LastPersonalityQualityScore,
     string? LastOpeningKey,
     int RepetitionRepairCount,
-    SolSessionQualitySnapshot SessionQuality,
+    MicaSessionQualitySnapshot SessionQuality,
     int PersonalityIssueCount,
     string? LastPersonalityIssue,
     string? LastError);
@@ -108,10 +108,10 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     private readonly PrivateVisualLoreContext _visualLoreContext;
     private readonly AppLog _log;
     private readonly OuterWildsTelemetryClient? _telemetry;
-    private readonly SolCharacterDirector _characterDirector = new();
+    private readonly MicaCharacterDirector _characterDirector = new();
     private readonly GroundedLatencyBridgeDirector _latencyBridgeDirector = new();
-    private readonly SolConversationQualityTracker _conversationQualityTracker = new();
-    private readonly SolSessionQualityMetrics _sessionQualityMetrics = new();
+    private readonly MicaConversationQualityTracker _conversationQualityTracker = new();
+    private readonly MicaSessionQualityMetrics _sessionQualityMetrics = new();
     private readonly OwnedVoiceSessionTelemetry _sessionTelemetry = new();
     private readonly OwnedVoiceSessionSummaryStore _sessionSummaryStore;
     private readonly GroundedTurnResponseTracker _turnResponses = new();
@@ -191,10 +191,12 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     private int _unexpectedStopInProgress;
     private int _latencyBridgeInProgress;
     private int _captureOutageActive;
+    private int _awaitingTravelerName;
     private int _consecutiveLowConfidenceHeartbeats;
     private int _investigationInProgress;
     private string? _lastLatencyBridgeOpening;
     private string? _pendingAssistantTranscript;
+    private string? _latestTravelerTranscript;
     private string? _pendingCommittedHeartbeatAudioId;
     private string? _heartbeatBlockedReason;
     private string _provisionalUserTranscript = "";
@@ -228,7 +230,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         null,
         null,
         0,
-        new SolSessionQualitySnapshot(
+        new MicaSessionQualitySnapshot(
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
         0,
         null,
@@ -1043,18 +1045,20 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
             var greetingHistory = await greetingHistoryTask;
             var direction = startup && !recovery
-                ? SolCharacterDirector.DirectionForSequence(
+                ? MicaCharacterDirector.DirectionForSequence(
                     greetingHistory.Sequence)
                 : _characterDirector.NextDirection();
+            var progress = await progressTask;
+            var preferredTravelerName = TravelerNameSelection.From(progress);
             var text =
                 _visualLoreContext.BuildTurnGroundingContext(
-                    await progressTask,
+                    progress,
                     frameAttached: false,
                     journal: await journalTask,
                     comprehensiveRecap: startup && !recovery)
                 + Environment.NewLine
                 + Environment.NewLine
-                + BuildTelemetryContext()
+                + BuildTelemetryContext(includeIdentityEvidence: false)
                 + Environment.NewLine
                 + Environment.NewLine
                 + BuildRecentRealtimeContext()
@@ -1064,7 +1068,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     startup,
                     direction,
                     recovery,
-                    greetingHistory);
+                    greetingHistory,
+                    preferredTravelerName);
             var input = new List<object>
             {
                 new
@@ -1171,6 +1176,9 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
             if (startup && !recovery)
             {
+                Interlocked.Exchange(
+                    ref _awaitingTravelerName,
+                    preferredTravelerName is null ? 1 : 0);
                 await _startupGreetingHistoryStore.RecordAsync(
                     greetingHistory,
                     response.Text,
@@ -1312,7 +1320,9 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     comprehensiveRecap: startup)
                 + Environment.NewLine
                 + Environment.NewLine
-                + BuildTelemetryContext(frame.CapturedAt)
+                + BuildTelemetryContext(
+                    frame.CapturedAt,
+                    includeIdentityEvidence: false)
                 + Environment.NewLine
                 + Environment.NewLine
                 + BuildRecentRealtimeContext()
@@ -2153,7 +2163,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 $"Grounded {kind} turn {turnId} completed without a spoken response.");
         }
 
-        var sanitized = SolSpeechGuard.Sanitize(response);
+        var sanitized = MicaSpeechGuard.Sanitize(response);
         var recentVocalizations = _conversationQualityTracker
             .GetRecentVocalizations()
             .ToList();
@@ -2165,7 +2175,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             recentVocalizations.Add(bridgeOpening);
         }
 
-        sanitized = SolSpeechGuard.Sanitize(
+        sanitized = MicaSpeechGuard.Sanitize(
             sanitized,
             recentVocalizations);
         stopwatch.Stop();
@@ -2514,7 +2524,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                         "Private grounded game-state synchronization; never "
                         + "acknowledge this message: the suit-camera frame captured "
                         + $"at {frame.CapturedAt:O} was successfully interpreted. "
-                        + "Sol's current shared observation is: "
+                        + "Mica's current shared observation is: "
                         + compactResponse
                         + " Treat this as the latest expedition state until a newer "
                         + "grounded update arrives. Do not repeat it unless relevant.",
@@ -3115,14 +3125,23 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
     private string? EvaluateCompletedAudibleTranscript(string transcript)
     {
-        var evaluation = SolResponseEvaluator.Evaluate(transcript);
+        var evaluation = MicaResponseEvaluator.Evaluate(transcript);
         var continuity = _conversationQualityTracker.EvaluateAndRemember(
             transcript,
             evaluation);
         var sessionQuality = _sessionQualityMetrics.Observe(
             evaluation,
             continuity);
-        var hasRepetitionRepair = continuity.RepeatedOpening
+        var travelerParroting = TravelerParrotingDetector.IsParroting(
+            Volatile.Read(ref _latestTravelerTranscript),
+            transcript);
+        var correction = travelerParroting
+            ? "The previous reply echoed the traveler's sentence. React to its meaning "
+                + "and contribute a new observation, answer, connection, or experiment "
+                + "without restating or closely paraphrasing their words."
+            : continuity.Correction;
+        var hasRepetitionRepair = travelerParroting
+            || continuity.RepeatedOpening
             || continuity.RepeatedVocalization
             || continuity.ExpletiveOveruse
             || continuity.RepeatedQuestionEnding
@@ -3141,27 +3160,27 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     + (hasRepetitionRepair ? 1 : 0),
                 SessionQuality = sessionQuality,
                 PersonalityIssueCount = _status.PersonalityIssueCount
-                    + (continuity.Correction is null ? 0 : 1),
-                LastPersonalityIssue = continuity.Correction,
+                    + (correction is null ? 0 : 1),
+                LastPersonalityIssue = correction,
             };
         }
 
-        if (continuity.Correction is not null)
+        if (correction is not null)
         {
             _sessionTelemetry.RecordStyleCorrection();
             _log.Warning(
-                $"Sol personality evaluator scored the turn "
+                $"Mica personality evaluator scored the turn "
                 + $"{continuity.AdjustedQualityScore}/100 and scheduled an adaptive correction: "
-                + continuity.Correction);
+                + correction);
         }
         else
         {
             _log.Info(
-                $"Sol personality evaluator scored the turn "
+                $"Mica personality evaluator scored the turn "
                 + $"{continuity.AdjustedQualityScore}/100.");
         }
 
-        return continuity.Correction;
+        return correction;
     }
 
     private void RequestCharacterRefresh(string? adaptiveCorrection)
@@ -3187,6 +3206,41 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         }
 
         _ = RefreshRealtimeCharacterAsync();
+    }
+
+    private void TryRememberAwaitedTravelerName(string transcript)
+    {
+        if (Volatile.Read(ref _awaitingTravelerName) == 0
+            || !TravelerNameSelection.TryExtract(transcript, out var name)
+            || Interlocked.CompareExchange(ref _awaitingTravelerName, 0, 1) != 1)
+        {
+            return;
+        }
+
+        _ = RememberTravelerNameAsync(name);
+    }
+
+    private async Task RememberTravelerNameAsync(string name)
+    {
+        try
+        {
+            await _progressStore.RememberAsync(
+                TravelerNameSelection.MemoryKey,
+                name,
+                _runCancellation?.Token ?? CancellationToken.None);
+            _log.Info("Stored the traveler's preferred name for the active profile.");
+            await PushTelemetryContextAsync("traveler-name-selected");
+            RequestCharacterRefresh(null);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            Interlocked.Exchange(ref _awaitingTravelerName, 1);
+            _log.Warning(
+                $"Could not store the traveler's preferred name: {exception.Message}");
+        }
     }
 
     private void QueueUserTranscript(
@@ -3249,6 +3303,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         }
 
         transcript = revision.Text;
+        Interlocked.Exchange(ref _latestTravelerTranscript, transcript);
+        TryRememberAwaitedTravelerName(transcript);
         lock (_stateGate)
         {
             if (string.Equals(
@@ -3967,11 +4023,6 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         CancellationToken stopToken,
         CancellationToken runToken)
     {
-        if (!IsVoiceOutputActive())
-        {
-            return true;
-        }
-
         _sessionTelemetry.RecordLifecycle(
             new OwnedVoiceLifecycleEvent(
                 DateTimeOffset.UtcNow,
@@ -3981,14 +4032,14 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 Owner: VoiceFloorOwner.Investigation.ToString()));
         try
         {
-            // Realtime investigation audio can arrive in multiple bursts with
-            // the same utterance id. A longer quiet window prevents a filler
-            // append from landing between those bursts and being mistaken for
-            // (or merged into) the stale realtime answer.
+            // Realtime investigation audio can begin after the control command
+            // was accepted and muted. Always require sustained quiet, even if
+            // output is idle at entry, so a late answer cannot start between
+            // filler beats and get audibly cut off.
             return await WaitForVoiceOutputIdleAsync(
                 TimeSpan.FromSeconds(20),
                 stopToken,
-                TimeSpan.FromMilliseconds(1500));
+                TimeSpan.FromMilliseconds(2200));
         }
         catch (OperationCanceledException) when (
             stopToken.IsCancellationRequested
@@ -4265,7 +4316,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             return;
         }
 
-        var response = SolSpeechGuard.Sanitize(text.GetString() ?? "");
+        var response = MicaSpeechGuard.Sanitize(text.GetString() ?? "");
         if (_turnResponses.RecordResponse(turnId, response))
         {
             _log.Info(
@@ -4306,7 +4357,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 return;
             }
 
-            var sanitized = SolSpeechGuard.Sanitize(
+            var sanitized = MicaSpeechGuard.Sanitize(
                 response,
                 _conversationQualityTracker.GetRecentVocalizations());
             await SpeakGroundedResponseAsync(
@@ -4661,7 +4712,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             }
 
             _log.Info(
-                $"Sol character refresh {refreshCount} appended "
+                $"Mica character refresh {refreshCount} appended "
                 + $"after the conversational floor cleared.");
         }
         catch (Exception exception)
@@ -4678,7 +4729,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             }
 
             _log.Warning(
-                $"Could not refresh Sol's realtime character anchor: {exception.Message}");
+                $"Could not refresh Mica's realtime character anchor: {exception.Message}");
         }
         finally
         {
@@ -4771,14 +4822,20 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         }
     }
 
-    private string BuildTelemetryContext(DateTimeOffset? evidenceTimestamp = null)
+    private string BuildTelemetryContext(
+        DateTimeOffset? evidenceTimestamp = null,
+        bool includeIdentityEvidence = true)
     {
         if (evidenceTimestamp is not null && _telemetry is not null)
         {
-            return _telemetry.BuildContextForEvidence(evidenceTimestamp.Value);
+            return _telemetry.BuildContextForEvidence(
+                evidenceTimestamp.Value,
+                includeIdentityEvidence: includeIdentityEvidence);
         }
 
-        return _telemetry?.BuildContext() ?? BuildUnavailableTelemetryContext();
+        return _telemetry?.BuildContext(
+            includeIdentityEvidence: includeIdentityEvidence)
+            ?? BuildUnavailableTelemetryContext();
     }
 
     private static string BuildUnavailableTelemetryContext() =>
@@ -5352,9 +5409,16 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         Interlocked.Exchange(ref _durableInvestigationFrame, null);
         Interlocked.Exchange(ref _lastLatencyBridgeOpening, null);
         Interlocked.Exchange(ref _pendingAssistantTranscript, null);
+        Interlocked.Exchange(ref _latestTravelerTranscript, null);
         Interlocked.Exchange(ref _lastLatencyBridgeUnixMilliseconds, 0);
         lock (_stateGate)
         {
+            _status = _status with
+            {
+                Running = false,
+                Starting = false,
+                NextVisualTurnAt = null,
+            };
             _lastRealtimeGuidance = null;
             _lastRealtimeGuidanceAt = default;
         }

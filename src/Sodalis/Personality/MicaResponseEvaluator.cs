@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Sodalis.Personality;
 
-public sealed record SolResponseEvaluation(
+public sealed record MicaResponseEvaluation(
     int WordCount,
     int SentenceCount,
     int QuestionCount,
@@ -22,9 +22,9 @@ public sealed record SolResponseEvaluation(
     int QualityScore,
     string? Correction);
 
-public static partial class SolResponseEvaluator
+public static partial class MicaResponseEvaluator
 {
-    public static SolResponseEvaluation Evaluate(string text)
+    public static MicaResponseEvaluation Evaluate(string text)
     {
         var normalized = text.Trim();
         var wordCount = Words().Matches(normalized).Count;
@@ -61,7 +61,7 @@ public static partial class SolResponseEvaluator
             qualityScore -= 30;
             corrections.Add(
                 "The previous turn exposed invisible work or service-assistant language. "
-                + "The next turn must begin directly with Sol’s lived reaction.");
+                + "The next turn must begin directly with Mica’s lived reaction.");
         }
 
         if (stageDirection)
@@ -124,7 +124,7 @@ public static partial class SolResponseEvaluator
                 + "to carry the rest.");
         }
 
-        return new SolResponseEvaluation(
+        return new MicaResponseEvaluation(
             wordCount,
             sentenceCount,
             questionCount,

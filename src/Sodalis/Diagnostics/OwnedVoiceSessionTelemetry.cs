@@ -42,7 +42,7 @@ public sealed record OwnedVoiceSessionSummary(
     DateTimeOffset StartedAt,
     DateTimeOffset EndedAt,
     double DurationSeconds,
-    SolSessionQualitySnapshot Quality,
+    MicaSessionQualitySnapshot Quality,
     int RealtimeTravelerTurns,
     int ExplicitVisualRequests,
     int InvestigationRequests,
@@ -59,7 +59,7 @@ public sealed record OwnedVoiceSessionSummary(
     IReadOnlyDictionary<string, LatencySummary> GroundedStageLatencies,
     IReadOnlyList<DeliveredVisualEvidence> DeliveredVisualFrames,
     int SchemaVersion,
-    SolSessionQualitySnapshot GenerationQuality,
+    MicaSessionQualitySnapshot GenerationQuality,
     int AudibleCompletedTurns,
     int AudibleTruncatedTurns,
     int AssistantOnAssistantInterruptions,
@@ -267,7 +267,7 @@ public sealed class OwnedVoiceSessionTelemetry
     }
 
     public OwnedVoiceSessionSummary Complete(
-        SolSessionQualitySnapshot quality,
+        MicaSessionQualitySnapshot quality,
         DateTimeOffset endedAt)
     {
         lock (_gate)

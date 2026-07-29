@@ -35,7 +35,7 @@ public static class SodalisMcpHost
                     {
                         Name = "sodalis",
                         Version = "0.2.0",
-                        Description = "Outer Wilds visual and expedition-context companion tools for Sol.",
+                        Description = "Outer Wilds visual and expedition-context companion tools for Mica.",
                     };
                 })
             .WithStdioServerTransport()

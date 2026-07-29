@@ -8,14 +8,14 @@ Detailed guides:
 
 ## Purpose
 
-`Sodalis.OuterWildsTelemetry` is a read-only OWML mod. It gives Sol fast,
+`Sodalis.OuterWildsTelemetry` is a read-only OWML mod. It gives Mica fast,
 measurable objective state without asking an image model to infer location,
 equipment, loop time, ship condition, or the centered gameplay target.
 Screenshots remain available for appearance, murals, symbols, lighting,
 geometry, and anything the game API does not expose.
 
 Fresh telemetry is authoritative for objective state. After three seconds it
-is marked stale and Sol is explicitly forbidden from presenting it as current.
+is marked stale and Mica is explicitly forbidden from presenting it as current.
 
 ## Local data flow
 

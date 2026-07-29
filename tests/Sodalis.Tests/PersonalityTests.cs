@@ -110,16 +110,16 @@ public sealed class PersonalityTests
     }
 
     [Fact]
-    public void InvestigationFillerSequencesUseShortVariedCleanBeats()
+    public void InvestigationFillerSequencesUseCompleteSpacedThoughts()
     {
         var director = new GroundedLatencyBridgeDirector();
         var sequences = Enumerable.Range(0, 8)
             .Select(_ => director.NextInvestigationSequence())
             .ToArray();
 
-        Assert.All(sequences, sequence => Assert.Equal(4, sequence.Count));
+        Assert.All(sequences, sequence => Assert.Equal(3, sequence.Count));
         Assert.Equal(
-            32,
+            24,
             sequences
                 .SelectMany(static sequence => sequence)
                 .Select(static beat => beat.Text)
@@ -132,14 +132,16 @@ public sealed class PersonalityTests
                 Assert.InRange(
                     beat.Text.Split(
                         ' ',
-                        StringSplitOptions.RemoveEmptyEntries).Length,
-                    1,
-                    6);
+                    StringSplitOptions.RemoveEmptyEntries).Length,
+                    4,
+                    10);
                 Assert.InRange(
                     beat.DelayBefore,
                     TimeSpan.FromMilliseconds(100),
-                    TimeSpan.FromSeconds(2));
+                    TimeSpan.FromSeconds(5));
                 Assert.False(string.IsNullOrWhiteSpace(beat.OpeningKey));
+                Assert.DoesNotContain("—", beat.Text);
+                Assert.DoesNotContain("…", beat.Text);
                 Assert.DoesNotContain(
                     "check",
                     beat.Text,
@@ -152,32 +154,52 @@ public sealed class PersonalityTests
                     "processing",
                     beat.Text,
                     StringComparison.OrdinalIgnoreCase);
-                foreach (var groundedClaim in new[]
+                foreach (var hiddenProcessClaim in new[]
                 {
                     "answer",
-                    "detail",
-                    "evidence",
+                    "checking",
                     "feed",
                     "image",
-                    "mystery",
-                    "possibility",
+                    "processing",
                     "screen",
-                    "theory",
-                    "trouble",
                 })
                 {
                     Assert.DoesNotContain(
-                        groundedClaim,
+                        hiddenProcessClaim,
                         beat.Text,
                         StringComparison.OrdinalIgnoreCase);
                 }
             });
     }
 
+    [Theory]
+    [InlineData(
+        "I think the tower controls the lights",
+        "I think the tower controls the lights.",
+        true)]
+    [InlineData(
+        "The tower probably controls those lights",
+        "Those lights are probably controlled by the tower.",
+        true)]
+    [InlineData(
+        "The tower probably controls those lights",
+        "That would explain the dark doorway; let’s test the nearby switch.",
+        false)]
+    [InlineData("hello there", "Hey! Good to hear you.", false)]
+    public void TravelerParrotingDetectorFindsEchoesWithoutPunishingRealReplies(
+        string traveler,
+        string assistant,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            TravelerParrotingDetector.IsParroting(traveler, assistant));
+    }
+
     [Fact]
     public void OwnedVoiceDeveloperInstructionsKeepCaptureInsideOwnedRuntime()
     {
-        var director = new SolCharacterDirector();
+        var director = new MicaCharacterDirector();
 
         Assert.Contains(
             "owning runtime will capture",
@@ -188,7 +210,7 @@ public sealed class PersonalityTests
     [Fact]
     public void SessionPromptUsesCompactLabeledRealtimeStructure()
     {
-        var director = new SolCharacterDirector();
+        var director = new MicaCharacterDirector();
 
         var prompt = director.SessionPrompt;
 
@@ -227,7 +249,7 @@ public sealed class PersonalityTests
     [Fact]
     public void TurnDirectionsRotateExpressiveTexture()
     {
-        var director = new SolCharacterDirector();
+        var director = new MicaCharacterDirector();
         var directions = Enumerable.Range(0, 10)
             .Select(_ => director.NextDirection())
             .ToArray();
@@ -244,7 +266,7 @@ public sealed class PersonalityTests
     [Fact]
     public void DeveloperRefreshIsRoleplayInstructionNotSpokenStageDirection()
     {
-        var director = new SolCharacterDirector();
+        var director = new MicaCharacterDirector();
 
         var refresh = director.BuildDeveloperRefresh(director.NextDirection());
 
@@ -261,12 +283,12 @@ public sealed class PersonalityTests
     [Fact]
     public void NativePulseCueCarriesFreshCharacterLock()
     {
-        var director = new SolCharacterDirector();
+        var director = new MicaCharacterDirector();
 
         var first = director.BuildNativePulseCue();
         var second = director.BuildNativePulseCue();
 
-        Assert.StartsWith("Sol, private suit-camera wake.", first);
+        Assert.StartsWith("Mica, private suit-camera wake.", first);
         Assert.Contains("observant, focused", first);
         Assert.Contains("Never use hmm as an automatic bridge", first);
         Assert.Contains("do not flirt unless", first, StringComparison.OrdinalIgnoreCase);
@@ -278,7 +300,7 @@ public sealed class PersonalityTests
     [Fact]
     public void RealtimePromptUsesTelemetryAndReservesImagesForInvestigate()
     {
-        var director = new SolCharacterDirector();
+        var director = new MicaCharacterDirector();
 
         Assert.Contains(
             "Answer ordinary greetings, banter, lore discussion, route planning",
@@ -323,7 +345,7 @@ public sealed class PersonalityTests
     [Fact]
     public void InvestigationPromptRequestsDepthWithoutASecondRoundTripOrSolution()
     {
-        var director = new SolCharacterDirector();
+        var director = new MicaCharacterDirector();
 
         var prompt = director.BuildTravelerVisualTurnPrompt(
             "Let's investigate this.");
@@ -336,8 +358,8 @@ public sealed class PersonalityTests
         Assert.Contains("without starting a second", prompt);
         Assert.Contains("Current visible evidence outranks", prompt);
         Assert.Contains("interaction labels", prompt);
-        Assert.Contains("never identify", prompt, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("traveler or as Sol", prompt);
+        Assert.Contains("canonical in-game Hearthian named Mica", prompt);
+        Assert.Contains("Oh, that's me!", prompt);
     }
 
     [Fact]
@@ -345,7 +367,7 @@ public sealed class PersonalityTests
     {
         Assert.Equal(
             VisualRequestMode.None,
-            VisualRequestDetector.Classify("Sol, look at this."));
+            VisualRequestDetector.Classify("Mica, look at this."));
         Assert.Equal(
             VisualRequestMode.None,
             VisualRequestDetector.Classify("Can you see this?"));
@@ -357,7 +379,7 @@ public sealed class PersonalityTests
     [Fact]
     public void StartupTelemetryTurnGeneratesSpoilerSafeFiresideRecap()
     {
-        var director = new SolCharacterDirector();
+        var director = new MicaCharacterDirector();
 
         var prompt = director.BuildTelemetryTurnPrompt(
             startup: true,
@@ -387,9 +409,49 @@ public sealed class PersonalityTests
     }
 
     [Fact]
+    public void StartupAsksForNameOnlyWhenProfileHasNoPreferredName()
+    {
+        var director = new MicaCharacterDirector();
+
+        var unnamed = director.BuildTelemetryTurnPrompt(
+            startup: true,
+            director.NextDirection());
+        var named = director.BuildTelemetryTurnPrompt(
+            startup: true,
+            director.NextDirection(),
+            preferredTravelerName: "Riebeck");
+
+        Assert.Contains("asking what the traveler wants to be called", unnamed);
+        Assert.Contains("Riebeck", named);
+        Assert.Contains("Do not ask for their name again", named);
+    }
+
+    [Theory]
+    [InlineData("Alex", "Alex")]
+    [InlineData("Call me Hatchling.", "Hatchling")]
+    [InlineData("My name is River Song", "River Song")]
+    [InlineData("I go by O'Riley", "O'Riley")]
+    public void TravelerNameSelectionExtractsClearNamingReplies(
+        string transcript,
+        string expected)
+    {
+        Assert.True(TravelerNameSelection.TryExtract(transcript, out var name));
+        Assert.Equal(expected, name);
+    }
+
+    [Theory]
+    [InlineData("yes")]
+    [InlineData("whatever")]
+    [InlineData("I think we should launch now")]
+    public void TravelerNameSelectionRejectsAmbiguousReplies(string transcript)
+    {
+        Assert.False(TravelerNameSelection.TryExtract(transcript, out _));
+    }
+
+    [Fact]
     public void RecoveryTurnResumesBrieflyWithoutReplayingTheWelcome()
     {
-        var director = new SolCharacterDirector();
+        var director = new MicaCharacterDirector();
 
         var prompt = director.BuildTelemetryTurnPrompt(
             startup: true,
@@ -431,7 +493,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ProactiveTelemetryTurnForbidsVisualClaimsAndMayStaySilent()
     {
-        var director = new SolCharacterDirector();
+        var director = new MicaCharacterDirector();
 
         var prompt = director.BuildTelemetryTurnPrompt(
             startup: false,
@@ -469,15 +531,15 @@ public sealed class PersonalityTests
         "three windows are lit.")]
     public void SpeechGuardRemovesServicePreambles(string input, string expected)
     {
-        Assert.Equal(expected, SolSpeechGuard.Sanitize(input));
-        Assert.False(SolSpeechGuard.ContainsForbiddenOpening(
-            SolSpeechGuard.Sanitize(input)));
+        Assert.Equal(expected, MicaSpeechGuard.Sanitize(input));
+        Assert.False(MicaSpeechGuard.ContainsForbiddenOpening(
+            MicaSpeechGuard.Sanitize(input)));
     }
 
     [Fact]
     public void SpeechGuardProvidesAnInCharacterFallback()
     {
-        var sanitized = SolSpeechGuard.Sanitize("Checking.");
+        var sanitized = MicaSpeechGuard.Sanitize("Checking.");
 
         Assert.StartsWith("The suit-camera link", sanitized);
         Assert.DoesNotContain("checking", sanitized, StringComparison.OrdinalIgnoreCase);
@@ -486,7 +548,7 @@ public sealed class PersonalityTests
     [Fact]
     public void SpeechGuardRemovesStageLabelsAndRecentOpeningBeforeGroundedSpeech()
     {
-        var sanitized = SolSpeechGuard.Sanitize(
+        var sanitized = MicaSpeechGuard.Sanitize(
             "Oh! [laughs] Let me check that. The lantern is opening the door.",
             ["oh"]);
 
@@ -498,7 +560,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ResponseEvaluatorDetectsDriftAndBuildsCorrection()
     {
-        var evaluation = SolResponseEvaluator.Evaluate(
+        var evaluation = MicaResponseEvaluator.Evaluate(
             "Let me check that. [laughs] The screenshot shows a building.");
 
         Assert.True(evaluation.HasForbiddenProcessNarration);
@@ -510,7 +572,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ResponseEvaluatorRecognizesNaturalVocalTexture()
     {
-        var evaluation = SolResponseEvaluator.Evaluate(
+        var evaluation = MicaResponseEvaluator.Evaluate(
             "Heh—oh, stars, that machine really does think warning labels are optional! "
             + "The rotating ring would conserve angular momentum unless something applies torque. "
             + "That makes the uneven motion useful evidence, because a hidden brake or load could "
@@ -530,7 +592,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ResponseEvaluatorRecognizesPlayfulHumanVocalTexture()
     {
-        var evaluation = SolResponseEvaluator.Evaluate(
+        var evaluation = MicaResponseEvaluator.Evaluate(
             "Wow—ugh, that landing has promoted itself from controlled to field data. "
             + "The ship is upright, though, so our deeply respectable Hearthian engineering "
             + "experiment can continue.");
@@ -545,7 +607,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ResponseEvaluatorRejectsGenericAweWithoutLoreOrCausality()
     {
-        var evaluation = SolResponseEvaluator.Evaluate(
+        var evaluation = MicaResponseEvaluator.Evaluate(
             "Oh, this is so beautiful and mysterious. Everything here feels ancient and "
             + "wonderful, and I could stare at it forever. The colors are gorgeous, the whole "
             + "place feels magical, and every little detail fills me with wonder. I’m delighted "
@@ -566,7 +628,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ResponseEvaluatorRejectsQuestionDominatedPassivity()
     {
-        var evaluation = SolResponseEvaluator.Evaluate(
+        var evaluation = MicaResponseEvaluator.Evaluate(
             "Hmm, what do you think that ring means? Could it be some kind of machine? "
             + "Should we walk closer and inspect the symbol? Would you rather turn around? "
             + "The architecture is unusual, and the light across the artifact feels deliberate, "
@@ -580,7 +642,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ResponseEvaluatorCountsDistinctSubstanceInsteadOfKeywordStuffing()
     {
-        var evaluation = SolResponseEvaluator.Evaluate(
+        var evaluation = MicaResponseEvaluator.Evaluate(
             "Oh, the machine is beautiful. This machine is mysterious, and the machine feels "
             + "important. I admire the machine, you admire the machine, and we could discuss "
             + "the machine for ages. The machine is impressive, the machine is unusual, and "
@@ -600,7 +662,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ResponseEvaluatorRejectsReactionSpam()
     {
-        var evaluation = SolResponseEvaluator.Evaluate(
+        var evaluation = MicaResponseEvaluator.Evaluate(
             "Oh! Hah! Heh! Hmm! Pff—damn, oh shit, what the hell! The machine and ring are "
             + "rotating because the mechanism transfers momentum into the structure. That "
             + "evidence predicts the artifact will shift when we add torque, and I adore that "
@@ -615,7 +677,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ResponseEvaluatorAcceptsShortFocusedVoiceReply()
     {
-        var evaluation = SolResponseEvaluator.Evaluate(
+        var evaluation = MicaResponseEvaluator.Evaluate(
             "Gravity’s stronger here. Take the right-hand path; it climbs safely around those rocks.");
 
         Assert.False(evaluation.IsOverlong);
@@ -626,7 +688,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ResponseEvaluatorRejectsOverlongStackedRomanticFlirting()
     {
-        var evaluation = SolResponseEvaluator.Evaluate(
+        var evaluation = MicaResponseEvaluator.Evaluate(
             "Oh, you charming, attractive menace, watching you solve that mechanism is unfair "
             + "competition for my attention. This entire expedition is practically a date with "
             + "destiny, and I adore you for making every machine jealous of how clever you are. "
@@ -650,16 +712,16 @@ public sealed class PersonalityTests
     [Fact]
     public void ConversationTrackerRepairsRepeatedOpeningsAndVocalizations()
     {
-        var tracker = new SolConversationQualityTracker();
+        var tracker = new MicaConversationQualityTracker();
         var firstText = RichTurn("Hmm", "the ring", false);
         var secondText = RichTurn("Hmm", "the lantern", false);
 
         _ = tracker.EvaluateAndRemember(
             firstText,
-            SolResponseEvaluator.Evaluate(firstText));
+            MicaResponseEvaluator.Evaluate(firstText));
         var second = tracker.EvaluateAndRemember(
             secondText,
-            SolResponseEvaluator.Evaluate(secondText));
+            MicaResponseEvaluator.Evaluate(secondText));
 
         Assert.True(second.RepeatedOpening);
         Assert.True(second.RepeatedVocalization);
@@ -672,7 +734,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ConversationTrackerFlagsAThirdVocalizationReuseInRecentTurns()
     {
-        var tracker = new SolConversationQualityTracker();
+        var tracker = new MicaConversationQualityTracker();
         foreach (var (opening, focus) in new[]
                  {
                      ("Heh", "the ring"),
@@ -684,13 +746,13 @@ public sealed class PersonalityTests
             var text = RichTurn(opening, focus, false);
             _ = tracker.EvaluateAndRemember(
                 text,
-                SolResponseEvaluator.Evaluate(text));
+                MicaResponseEvaluator.Evaluate(text));
         }
 
         var repeated = RichTurn("Heh", "the reservoir", false);
         var result = tracker.EvaluateAndRemember(
             repeated,
-            SolResponseEvaluator.Evaluate(repeated));
+            MicaResponseEvaluator.Evaluate(repeated));
 
         Assert.True(result.RepeatedVocalization);
         Assert.Contains("recent turns", result.Correction);
@@ -699,7 +761,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ConversationTrackerAllowsAReusedSoundAfterAnInterveningTurn()
     {
-        var tracker = new SolConversationQualityTracker();
+        var tracker = new MicaConversationQualityTracker();
         foreach (var (opening, focus) in new[]
                  {
                      ("Oh", "the ring"),
@@ -707,13 +769,13 @@ public sealed class PersonalityTests
                  })
         {
             var text = RichTurn(opening, focus, false);
-            _ = tracker.EvaluateAndRemember(text, SolResponseEvaluator.Evaluate(text));
+            _ = tracker.EvaluateAndRemember(text, MicaResponseEvaluator.Evaluate(text));
         }
 
         var repeated = RichTurn("Oh", "the reservoir", false);
         var result = tracker.EvaluateAndRemember(
             repeated,
-            SolResponseEvaluator.Evaluate(repeated));
+            MicaResponseEvaluator.Evaluate(repeated));
 
         Assert.False(result.RepeatedVocalization);
     }
@@ -721,18 +783,18 @@ public sealed class PersonalityTests
     [Fact]
     public void ConversationTrackerDetectsExpressiveAndPlayfulDroughts()
     {
-        var tracker = new SolConversationQualityTracker();
+        var tracker = new MicaConversationQualityTracker();
         const string flatTurn =
             "The lantern mechanism rotates because directed light applies force to the inner ring.";
-        SolConversationContinuityEvaluation? fourth = null;
-        SolConversationContinuityEvaluation? sixth = null;
+        MicaConversationContinuityEvaluation? fourth = null;
+        MicaConversationContinuityEvaluation? sixth = null;
 
         for (var index = 1; index <= 6; index++)
         {
             var text = $"{flatTurn} Pass {index} changes the measured angle.";
             var result = tracker.EvaluateAndRemember(
                 text,
-                SolResponseEvaluator.Evaluate(text));
+                MicaResponseEvaluator.Evaluate(text));
             if (index == 4)
             {
                 fourth = result;
@@ -755,20 +817,20 @@ public sealed class PersonalityTests
     [Fact]
     public void ConversationTrackerDoesNotDemandPlayfulnessInASolemnTurn()
     {
-        var tracker = new SolConversationQualityTracker();
+        var tracker = new MicaConversationQualityTracker();
         const string flatTurn =
             "The lantern mechanism rotates because directed light applies force to the inner ring.";
         for (var index = 1; index <= 5; index++)
         {
             var text = $"{flatTurn} Pass {index} changes the measured angle.";
-            _ = tracker.EvaluateAndRemember(text, SolResponseEvaluator.Evaluate(text));
+            _ = tracker.EvaluateAndRemember(text, MicaResponseEvaluator.Evaluate(text));
         }
 
         const string solemnTurn =
             "This memorial marks a death, and the preserved lantern suggests their grief remained here.";
         var result = tracker.EvaluateAndRemember(
             solemnTurn,
-            SolResponseEvaluator.Evaluate(solemnTurn));
+            MicaResponseEvaluator.Evaluate(solemnTurn));
 
         Assert.False(result.ExpressiveDrought);
         Assert.False(result.PlayfulnessDrought);
@@ -777,7 +839,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ConversationTrackerRepairsRepeatedQuestionEndings()
     {
-        var tracker = new SolConversationQualityTracker();
+        var tracker = new MicaConversationQualityTracker();
         foreach (var (opening, focus) in new[]
                  {
                      ("Hmm", "the ring"),
@@ -787,13 +849,13 @@ public sealed class PersonalityTests
             var text = RichTurn(opening, focus, true);
             _ = tracker.EvaluateAndRemember(
                 text,
-                SolResponseEvaluator.Evaluate(text));
+                MicaResponseEvaluator.Evaluate(text));
         }
 
         var thirdText = RichTurn("Hah", "the mural", true);
         var third = tracker.EvaluateAndRemember(
             thirdText,
-            SolResponseEvaluator.Evaluate(thirdText));
+            MicaResponseEvaluator.Evaluate(thirdText));
 
         Assert.True(third.RepeatedQuestionEnding);
         Assert.NotNull(third.Correction);
@@ -803,19 +865,19 @@ public sealed class PersonalityTests
     [Fact]
     public void ConversationTrackerPreventsExpletivesFromBecomingAReflex()
     {
-        var tracker = new SolConversationQualityTracker();
+        var tracker = new MicaConversationQualityTracker();
         foreach (var opening in new[] { "Damn", "What the hell" })
         {
             var text = RichTurn(opening, "the mechanism", false);
             _ = tracker.EvaluateAndRemember(
                 text,
-                SolResponseEvaluator.Evaluate(text));
+                MicaResponseEvaluator.Evaluate(text));
         }
 
         var thirdText = RichTurn("Oh shit", "the reservoir", false);
         var third = tracker.EvaluateAndRemember(
             thirdText,
-            SolResponseEvaluator.Evaluate(thirdText));
+            MicaResponseEvaluator.Evaluate(thirdText));
 
         Assert.True(third.ExpletiveOveruse);
         Assert.NotNull(third.Correction);
@@ -825,7 +887,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ConversationTrackerAcceptsVariedRichExpeditionTurns()
     {
-        var tracker = new SolConversationQualityTracker();
+        var tracker = new MicaConversationQualityTracker();
         var results = new[]
             {
                 RichTurn("Hmm", "the ring", false),
@@ -835,7 +897,7 @@ public sealed class PersonalityTests
             }
             .Select(text => tracker.EvaluateAndRemember(
                 text,
-                SolResponseEvaluator.Evaluate(text)))
+                MicaResponseEvaluator.Evaluate(text)))
             .ToArray();
 
         Assert.All(results, result => Assert.Null(result.Correction));
@@ -845,7 +907,7 @@ public sealed class PersonalityTests
     [Fact]
     public void ConversationTrackerDoesNotPunishConsecutiveConciseReplies()
     {
-        var tracker = new SolConversationQualityTracker();
+        var tracker = new MicaConversationQualityTracker();
         var results = new[]
             {
                 "Hmm—the ring is slowing, so I vote we watch its shadow.",
@@ -854,7 +916,7 @@ public sealed class PersonalityTests
             }
             .Select(text => tracker.EvaluateAndRemember(
                 text,
-                SolResponseEvaluator.Evaluate(text)))
+                MicaResponseEvaluator.Evaluate(text)))
             .ToArray();
 
         Assert.All(results, result => Assert.False(result.ChronicBrevity));
@@ -864,14 +926,14 @@ public sealed class PersonalityTests
     [Fact]
     public void ConversationTrackerResetStartsFreshHistory()
     {
-        var tracker = new SolConversationQualityTracker();
+        var tracker = new MicaConversationQualityTracker();
         var text = RichTurn("Hmm", "the ring", false);
-        _ = tracker.EvaluateAndRemember(text, SolResponseEvaluator.Evaluate(text));
+        _ = tracker.EvaluateAndRemember(text, MicaResponseEvaluator.Evaluate(text));
 
         tracker.Reset();
         var afterReset = tracker.EvaluateAndRemember(
             text,
-            SolResponseEvaluator.Evaluate(text));
+            MicaResponseEvaluator.Evaluate(text));
 
         Assert.False(afterReset.RepeatedOpening);
         Assert.False(afterReset.RepeatedVocalization);
@@ -880,10 +942,10 @@ public sealed class PersonalityTests
     [Fact]
     public void SessionMetricsProduceAPrivacySafeAcceptanceSummary()
     {
-        var tracker = new SolConversationQualityTracker();
-        var metrics = new SolSessionQualityMetrics();
+        var tracker = new MicaConversationQualityTracker();
+        var metrics = new MicaSessionQualityMetrics();
         var richText = RichTurn("Heh", "the ring", false);
-        var richEvaluation = SolResponseEvaluator.Evaluate(richText);
+        var richEvaluation = MicaResponseEvaluator.Evaluate(richText);
         var richContinuity = tracker.EvaluateAndRemember(
             richText,
             richEvaluation);
@@ -897,7 +959,7 @@ public sealed class PersonalityTests
             + "all the scenery remains impressive and gorgeous. I have no concrete historical "
             + "connection, physical explanation, opinion, experiment, or preferred direction "
             + "to contribute despite speaking for quite a while.";
-        var weakEvaluation = SolResponseEvaluator.Evaluate(weakText);
+        var weakEvaluation = MicaResponseEvaluator.Evaluate(weakText);
         var weakContinuity = tracker.EvaluateAndRemember(
             weakText,
             weakEvaluation);
@@ -918,10 +980,10 @@ public sealed class PersonalityTests
     [Fact]
     public void SessionMetricsResetRemovesThePreviousExpedition()
     {
-        var tracker = new SolConversationQualityTracker();
-        var metrics = new SolSessionQualityMetrics();
+        var tracker = new MicaConversationQualityTracker();
+        var metrics = new MicaSessionQualityMetrics();
         var text = RichTurn("Damn", "the reservoir", false);
-        var evaluation = SolResponseEvaluator.Evaluate(text);
+        var evaluation = MicaResponseEvaluator.Evaluate(text);
         var continuity = tracker.EvaluateAndRemember(text, evaluation);
         _ = metrics.Observe(evaluation, continuity);
 
@@ -937,12 +999,12 @@ public sealed class PersonalityTests
     [Fact]
     public void SessionMetricsRecognizeConciseInformationDensity()
     {
-        var tracker = new SolConversationQualityTracker();
-        var metrics = new SolSessionQualityMetrics();
+        var tracker = new MicaConversationQualityTracker();
+        var metrics = new MicaSessionQualityMetrics();
         const string text =
             "The lantern changes the projection because directed light powers this mechanism, "
             + "so the next door should react to the same experiment.";
-        var evaluation = SolResponseEvaluator.Evaluate(text);
+        var evaluation = MicaResponseEvaluator.Evaluate(text);
         var continuity = tracker.EvaluateAndRemember(text, evaluation);
 
         var snapshot = metrics.Observe(evaluation, continuity);

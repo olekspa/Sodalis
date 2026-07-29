@@ -148,7 +148,7 @@ In a new task with the Sodalis plugin enabled:
 
 - **“Start expedition.”** Starts/restores the tray, launches Outer Wilds through
   OWML, waits for current telemetry and the active profile, restores that
-  profile's Sol memory, and starts owned Voice. The user may still need to click
+  profile's Mica memory, and starts owned Voice. The user may still need to click
   **Resume Expedition** in the game.
 - **“Stop expedition.”** Stops owned Voice and expedition audio, closes Outer
   Wilds, shuts down capture/telemetry, and exits the tray. It preserves the game

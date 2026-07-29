@@ -50,7 +50,7 @@ try {
 
     Write-Host "Sodalis published to $executable"
     Write-Host 'For Voice, install or refresh the personal sodalis plugin, then start a new Voice task.'
-    Write-Host 'Sol can launch the tray on demand during an expedition; .\scripts\start-tray.ps1 and the Desktop shortcut remain manual fallbacks.'
+    Write-Host 'Mica can launch the tray on demand during an expedition; .\scripts\start-tray.ps1 and the Desktop shortcut remain manual fallbacks.'
     Write-Host 'Sodalis does not register itself to start when Windows signs in.'
 }
 finally {
