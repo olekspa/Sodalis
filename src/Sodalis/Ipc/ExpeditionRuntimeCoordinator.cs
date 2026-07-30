@@ -98,7 +98,9 @@ public sealed class ExpeditionRuntimeCoordinator
                         "Outer Wilds, the camera feed, and Sodalis-owned Voice are ready; Mica's grounded greeting has started.")
                     : BuildReadyMessage(
                         telemetry,
-                        "Outer Wilds is foregrounded and Sodalis-owned Voice is active; the initial visual greeting will retry automatically.")
+                        "Outer Wilds is foregrounded and Sodalis-owned Voice is "
+                        + "active but silent; Mica's greeting will begin only "
+                        + "after a selected profile reaches a playable in-world state.")
                 : voice.LastError
                     ?? "Sodalis-owned Voice did not become active.";
             return new ExpeditionLaunchStatus(

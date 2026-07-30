@@ -165,6 +165,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     private Task? _microphonePump;
     private Task? _visualLoop;
     private Task? _transcriptLoop;
+    private Task? _startupGreetingTask;
     private string? _threadId;
     private string? _groundedThreadId;
     private string? _pendingCharacterCorrection;
@@ -192,6 +193,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     private int _latencyBridgeInProgress;
     private int _captureOutageActive;
     private int _awaitingTravelerName;
+    private int _startupGreetingPending;
     private int _consecutiveLowConfidenceHeartbeats;
     private int _investigationInProgress;
     private string? _lastLatencyBridgeOpening;
@@ -646,6 +648,10 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             }
 
             StartAudio(microphoneNumber);
+            Interlocked.Exchange(ref _startupGreetingPending, 1);
+            _groundedSpeechInputGate.Begin(
+                allowBargeIn: false,
+                endOnOutputCompletion: false);
             _lastConversationalActivityAt = DateTimeOffset.UtcNow;
             ArmHeartbeat(_lastConversationalActivityAt);
             _microphonePump = Task.Run(
@@ -687,34 +693,11 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 $"Sodalis-owned Voice started on thread {_threadId}, with grounded "
                 + $"telemetry and investigation work isolated on {_groundedThreadId}, using "
                 + $"'{microphoneName}' -> '{playbackName}'.");
-            try
-            {
-                await WaitForTurnIdleAsync(
-                    TimeSpan.FromSeconds(12),
-                    _runCancellation.Token);
-                await PushTelemetryTurnAsync(
-                    startup: true,
-                    cancellationToken: _runCancellation.Token,
-                    recovery: startKind == OwnedVoiceStartKind.RealtimeRecovery);
-            }
-            catch (OperationCanceledException) when (
-                _runCancellation.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                lock (_stateGate)
-                {
-                    _status = _status with { LastError = exception.Message };
-                }
-
-                _log.Warning(
-                    "The initial proactive telemetry turn was not ready, but "
-                    + "Sodalis-owned Voice remains active and will retry: "
-                    + exception.Message);
-                await PushTelemetryContextAsync("startup-recovery");
-            }
+            _startupGreetingTask = Task.Run(
+                () => RunStartupGreetingWhenReadyAsync(
+                    startKind,
+                    _runCancellation.Token),
+                CancellationToken.None);
 
             RequeueDurableInvestigationAfterRecovery();
         }
@@ -851,6 +834,16 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         while (await timer.WaitForNextTickAsync(cancellationToken))
         {
             var now = DateTimeOffset.UtcNow;
+            if (Volatile.Read(ref _startupGreetingPending) != 0)
+            {
+                _heartbeatScheduler.ObserveBusy(now);
+                RecordHeartbeatBlockedTransition(
+                    "startup-waiting-for-playable-game",
+                    now);
+                UpdateNextVisualTurnStatus();
+                continue;
+            }
+
             if (_realtimeTranscriptWatchdog.ShouldRecover(
                     now,
                     Volatile.Read(ref _microphonePeak)
@@ -975,7 +968,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     private async Task PushTelemetryTurnAsync(
         bool startup,
         CancellationToken cancellationToken,
-        bool recovery = false)
+        bool recovery = false,
+        string? requiredStartupProfileKey = null)
     {
         var gateEntered = startup
             ? await WaitForGroundedTurnGateAsync(cancellationToken)
@@ -1152,6 +1146,13 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
             _log.Info(
                 $"Proactive telemetry turn started on thread {threadId}.");
+            if (startup
+                && !IsStartupGameStateStillReady(
+                    requiredStartupProfileKey))
+            {
+                throw new StartupGameStateChangedException();
+            }
+
             var spoken = await SpeakGroundedResponseAsync(
                 response.TurnId,
                 response.Text,
@@ -3231,6 +3232,113 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         }
 
         _ = RememberTravelerNameAsync(name);
+    }
+
+    private async Task RunStartupGreetingWhenReadyAsync(
+        OwnedVoiceStartKind startKind,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await WaitForTurnIdleAsync(
+                TimeSpan.FromSeconds(12),
+                cancellationToken);
+            while (true)
+            {
+                var startupProfileKey =
+                    await WaitForPlayableGameStateAsync(cancellationToken);
+                try
+                {
+                    await PushTelemetryTurnAsync(
+                        startup: true,
+                        cancellationToken: cancellationToken,
+                        recovery:
+                            startKind == OwnedVoiceStartKind.RealtimeRecovery,
+                        requiredStartupProfileKey: startupProfileKey);
+                    break;
+                }
+                catch (StartupGameStateChangedException)
+                {
+                    _log.Info(
+                        "The selected profile or playable game state changed "
+                        + "before greeting handoff; the draft was discarded.");
+                }
+            }
+
+            Interlocked.Exchange(ref _startupGreetingPending, 0);
+        }
+        catch (OperationCanceledException) when (
+            cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            Interlocked.Exchange(ref _startupGreetingPending, 0);
+            _groundedSpeechInputGate.End();
+            lock (_stateGate)
+            {
+                _status = _status with { LastError = exception.Message };
+            }
+
+            _log.Warning(
+                "The initial proactive telemetry turn was not ready, but "
+                + "Sodalis-owned Voice remains active and will retry: "
+                + exception.Message);
+            await PushTelemetryContextAsync("startup-recovery");
+        }
+    }
+
+    private async Task<string> WaitForPlayableGameStateAsync(
+        CancellationToken cancellationToken)
+    {
+        if (_telemetry is null)
+        {
+            throw new InvalidOperationException(
+                "Fresh in-world telemetry is required before Mica can speak.");
+        }
+
+        var maximumAge = TimeSpan.FromSeconds(
+            _settings.TelemetryStaleAfterSeconds);
+        var readiness = new StartupGameReadinessTracker(
+            TimeSpan.FromMilliseconds(1500));
+        _log.Info(
+            "Mica's startup greeting is waiting for a stable selected profile "
+            + "in a loaded playable game state.");
+        while (!readiness.Observe(
+                   _telemetry.GetCurrentGameState(),
+                   _telemetry.GetCurrentPlayerProgress(),
+                   _telemetry.GetTelemetryStatus(),
+                   maximumAge,
+                   DateTimeOffset.UtcNow))
+        {
+            await Task.Delay(200, cancellationToken);
+        }
+
+        _log.Info(
+            "A stable selected profile and playable in-world telemetry were "
+            + "confirmed; Mica's startup greeting may begin.");
+        return _telemetry.GetCurrentPlayerProgress()!.ProfileKey!;
+    }
+
+    private bool IsStartupGameStateStillReady(string? requiredProfileKey)
+    {
+        if (_telemetry is null
+            || string.IsNullOrWhiteSpace(requiredProfileKey))
+        {
+            return false;
+        }
+
+        var progress = _telemetry.GetCurrentPlayerProgress();
+        return string.Equals(
+                progress?.ProfileKey,
+                requiredProfileKey,
+                StringComparison.Ordinal)
+            && StartupGameReadinessPolicy.IsReady(
+                _telemetry.GetCurrentGameState(),
+                progress,
+                _telemetry.GetTelemetryStatus(),
+                TimeSpan.FromSeconds(_settings.TelemetryStaleAfterSeconds),
+                DateTimeOffset.UtcNow);
     }
 
     private async Task RememberTravelerNameAsync(string name)
@@ -5344,6 +5452,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         await AwaitShutdownTaskAsync(_microphonePump);
         await AwaitShutdownTaskAsync(_transcriptLoop);
         await AwaitShutdownTaskAsync(_visualLoop);
+        await AwaitShutdownTaskAsync(_startupGreetingTask);
 
         if (_client is not null)
         {
@@ -5368,6 +5477,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         _microphonePump = null;
         _transcriptLoop = null;
         _visualLoop = null;
+        _startupGreetingTask = null;
         _turnResponses.Reset();
         _microphoneCapture?.Dispose();
         _microphoneCapture = null;
@@ -5418,6 +5528,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         _heartbeatBlockedReason = null;
         Interlocked.Exchange(ref _latencyBridgeInProgress, 0);
         Interlocked.Exchange(ref _captureOutageActive, 0);
+        Interlocked.Exchange(ref _startupGreetingPending, 0);
         Interlocked.Exchange(ref _consecutiveLowConfidenceHeartbeats, 0);
         Interlocked.Exchange(ref _investigationInProgress, 0);
         Interlocked.Exchange(ref _durableInvestigationFrame, null);
@@ -5442,6 +5553,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         latencyBridgeCancellation?.Cancel();
         _ = Interlocked.Exchange(ref _latencyBridgeTask, Task.CompletedTask);
     }
+
+    private sealed class StartupGameStateChangedException : Exception;
 
     private bool HasRuntimeResources() =>
         _client is not null

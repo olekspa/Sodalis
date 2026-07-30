@@ -1,5 +1,6 @@
 using Sodalis.Configuration;
 using Sodalis.Capture;
+using Sodalis.Telemetry;
 
 namespace Sodalis.Codex;
 
@@ -167,6 +168,74 @@ public static class StartupSpeechDeliveryPolicy
         string.IsNullOrWhiteSpace(preferredTravelerName)
             ? VoiceFloorOwner.CoreIntroduction
             : VoiceFloorOwner.ExplicitVisual;
+}
+
+public static class StartupGameReadinessPolicy
+{
+    public static bool IsReady(
+        TelemetrySnapshot? snapshot,
+        TelemetryPlayerProgress? progress,
+        OuterWildsTelemetryStatus status,
+        TimeSpan maximumAge,
+        DateTimeOffset now)
+    {
+        if (!status.IsFresh(maximumAge, now)
+            || snapshot is null
+            || now - snapshot.TimestampUtc > maximumAge
+            || progress is not
+            {
+                SaveLoaded: true,
+                ProfileKey.Length: > 0,
+            }
+            || snapshot.Game is null
+            || snapshot.Player?.Alive is not true
+            || snapshot.Game.Paused is true)
+        {
+            return false;
+        }
+
+        return snapshot.Game.Scene is "SolarSystem" or "EyeOfTheUniverse";
+    }
+}
+
+public sealed class StartupGameReadinessTracker(TimeSpan stabilityWindow)
+{
+    private string? _profileKey;
+    private DateTimeOffset? _readySince;
+
+    public bool Observe(
+        TelemetrySnapshot? snapshot,
+        TelemetryPlayerProgress? progress,
+        OuterWildsTelemetryStatus status,
+        TimeSpan maximumAge,
+        DateTimeOffset now)
+    {
+        if (!StartupGameReadinessPolicy.IsReady(
+                snapshot,
+                progress,
+                status,
+                maximumAge,
+                now))
+        {
+            _profileKey = null;
+            _readySince = null;
+            return false;
+        }
+
+        var profileKey = progress!.ProfileKey!;
+        if (!string.Equals(
+                _profileKey,
+                profileKey,
+                StringComparison.Ordinal))
+        {
+            _profileKey = profileKey;
+            _readySince = now;
+            return stabilityWindow <= TimeSpan.Zero;
+        }
+
+        return _readySince is not null
+            && now - _readySince.Value >= stabilityWindow;
+    }
 }
 
 public static class VisualRecoveryMessagePolicy

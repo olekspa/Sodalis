@@ -1,6 +1,7 @@
 using Sodalis.Codex;
 using Sodalis.Configuration;
 using Sodalis.Capture;
+using Sodalis.Telemetry;
 
 namespace Sodalis.Tests;
 
@@ -163,6 +164,180 @@ public sealed class OwnedVoiceCoordinationTests
             VoiceFloorOwner.ExplicitVisual,
             StartupSpeechDeliveryPolicy.OwnerFor("Hatchling"));
     }
+
+    [Theory]
+    [InlineData("SolarSystem", true, false, true, true)]
+    [InlineData("EyeOfTheUniverse", true, false, true, true)]
+    [InlineData("TitleScreen", true, false, true, false)]
+    [InlineData("SolarSystem", true, true, true, false)]
+    [InlineData("SolarSystem", false, false, true, false)]
+    [InlineData("SolarSystem", true, false, false, false)]
+    public void StartupGreetingRequiresFreshLoadedPlayableGameState(
+        string scene,
+        bool playerAlive,
+        bool paused,
+        bool saveLoaded,
+        bool expected)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var snapshot = new TelemetrySnapshot(
+            1,
+            1,
+            now,
+            1,
+            new TelemetryGameState(scene, paused, "Character"),
+            null,
+            null,
+            new TelemetryPlayerState(
+                playerAlive,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null),
+            null,
+            null,
+            null);
+        var progress = new TelemetryPlayerProgress(
+            1,
+            1,
+            now,
+            saveLoaded,
+            saveLoaded ? new string('a', 64) : null,
+            "Traveler",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null);
+        var status = new OuterWildsTelemetryStatus(
+            true,
+            true,
+            "WebSocket",
+            now,
+            now,
+            now,
+            1,
+            0,
+            "test",
+            null);
+
+        Assert.Equal(
+            expected,
+            StartupGameReadinessPolicy.IsReady(
+                snapshot,
+                progress,
+                status,
+                TimeSpan.FromSeconds(3),
+                now));
+    }
+
+    [Fact]
+    public void StartupReadinessResetsWhenProfileSelectionChanges()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var tracker = new StartupGameReadinessTracker(
+            TimeSpan.FromMilliseconds(1500));
+        var snapshot = PlayableSnapshot(now);
+        var status = FreshTelemetryStatus(now);
+        var profileA = LoadedProfile(new string('a', 64), now);
+        var profileB = LoadedProfile(new string('b', 64), now);
+
+        Assert.False(tracker.Observe(
+            snapshot,
+            profileA,
+            status,
+            TimeSpan.FromSeconds(3),
+            now));
+        Assert.False(tracker.Observe(
+            snapshot with { TimestampUtc = now.AddSeconds(1) },
+            profileB with { TimestampUtc = now.AddSeconds(1) },
+            status with { SnapshotTimestamp = now.AddSeconds(1) },
+            TimeSpan.FromSeconds(3),
+            now.AddSeconds(1)));
+        Assert.True(tracker.Observe(
+            snapshot with { TimestampUtc = now.AddSeconds(3) },
+            profileB with { TimestampUtc = now.AddSeconds(3) },
+            status with { SnapshotTimestamp = now.AddSeconds(3) },
+            TimeSpan.FromSeconds(3),
+            now.AddSeconds(3)));
+    }
+
+    private static TelemetrySnapshot PlayableSnapshot(DateTimeOffset now) =>
+        new(
+            1,
+            1,
+            now,
+            1,
+            new TelemetryGameState("SolarSystem", false, "Character"),
+            null,
+            null,
+            new TelemetryPlayerState(
+                true,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null),
+            null,
+            null,
+            null);
+
+    private static TelemetryPlayerProgress LoadedProfile(
+        string profileKey,
+        DateTimeOffset now) =>
+        new(
+            1,
+            1,
+            now,
+            true,
+            profileKey,
+            "Traveler",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null);
+
+    private static OuterWildsTelemetryStatus FreshTelemetryStatus(
+        DateTimeOffset now) =>
+        new(
+            true,
+            true,
+            "WebSocket",
+            now,
+            now,
+            now,
+            1,
+            0,
+            "test",
+            null);
 
     [Fact]
     public void StartupProfileIsBriefAndFast()
