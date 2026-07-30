@@ -350,6 +350,80 @@ Version `0.1.0-beta.22` removes Realtime function registration and its unused lo
 
 Version `0.1.0-beta.23` repairs the silent beta.22 launch observed in live playtesting. Realtime ordinary-conversation playback now starts unmuted and is silenced only while a higher-priority grounded introduction or investigation owns the floor. If the configured grounded model completes the one-time introduction without a response or times out, startup retries once on `gpt-5.6-sol`; a transient `serverOverloaded` failure can no longer discard the name question permanently. WebRTC microphone injection also exits safely when shutdown has already disposed its WebView, preventing the observed stop-time null-reference race.
 
+Version `0.1.0-beta.30` repairs the beta.28 greeting cut-off caused by an
+invalid persisted preferred name such as `Tell me about`; ambiguous questions
+and commands are no longer accepted or reused as traveler names, and the
+speech renderer is explicitly required to continue through multi-sentence
+text. Every first-play and returning startup now opens with the deterministic
+radio confirmation, `Hey—Mica here, loud and clear on the radio.` Committed
+heartbeats resist incidental microphone onset and yield only after 1.5 seconds
+of sustained traveler speech. Ordinary realtime replies are slightly tighter
+at one or two sentences and usually 10–32 useful words. Every startup reloads
+the active profile's validated `preferred-name`: unnamed profiles receive the
+full introduction and direct name question, while named profiles immediately
+hear `Good to have you back, <name>.`
+
+Version `0.1.0-beta.31` closes the remaining startup playback race exposed by
+the beta.30 live trace. The startup microphone gate now remains closed from
+session creation through the grounded speech lane's actual audio-completion
+event, rather than opening as soon as the complete greeting text is handed to
+Voice. Menu-room or ambient speech therefore cannot create a realtime turn
+that interrupts the second half of Mica's introduction. Ordinary realtime
+answers are reduced to one sentence and usually 8–24 words, with a second
+sentence reserved for one necessary fact or test. Rich grounded heartbeats now
+use a 24–42 second opportunity window, a 60-second hard
+maximum, and a tighter 14–42-word range.
+
+Version `0.1.0-beta.32` incorporates the next live playtest's radio-balance
+feedback. Ordinary realtime replies are now usually one 6–18-word sentence,
+remain silent for incidental narration, self-talk, game reactions, and speech
+to someone else, and reserve a second sentence for an explicitly requested
+explanation. Grounded heartbeat content remains rich, while its opportunity
+window moves to 18–32 seconds with a 45-second hard maximum. Once a heartbeat
+becomes due during realtime speech, traveler speech-stop and assistant
+audio-completion events preserve that pending heartbeat and its original
+deadline instead of re-arming a fresh cadence window; it runs after the normal
+quiet-floor interval.
+
+Version `0.1.0-beta.28` repairs the beta.27 startup gate that could remain
+silent forever when the loop clock did not advance. Mica still cannot hear or
+speak through menus or loading: readiness requires a loaded selected profile,
+fresh in-world Character telemetry, a living unpaused player, and multiple
+snapshots across five stable seconds. Snapshot progression now proves the game
+continued reporting after load without incorrectly requiring simulation time
+to advance.
+
+Version `0.1.0-beta.27` restores realtime ownership of ordinary traveler
+conversation while keeping greeting, heartbeat, and exact-word `investigate`
+work grounded. Realtime receives fresh objective state and focused,
+profile-bounded lore at speech onset, but the traveler's grammatical subject
+outranks location, retrieval, earlier assistant replies, and nearby targets.
+Stale telemetry now omits every snapshot field instead of exposing tempting
+outdated location or target values behind a warning.
+
+Version `0.1.0-beta.26` makes the complete startup greeting an uninterruptible
+CoreIntroduction turn and restores grounded ownership of every finalized
+ordinary traveler utterance. Realtime is transcription and exact-speech
+transport only. Grounded answers must answer the utterance's grammatical
+subject first and cannot volunteer or repeat location unless it was asked for
+or is indispensable.
+
+Version `0.1.0-beta.25` holds microphone audio and discards any late traveler
+transcripts until Mica's protected startup greeting has completed. The
+playable-state gate now requires Character input mode, a finite advancing loop
+clock, and five stable seconds, preventing menu or loading-state speech from
+stealing or colliding with the greeting.
+
+Version `0.1.0-beta.24` stops important movement events from being appended
+unsolicited into realtime Voice. Realtime still receives fresh objective state
+at traveler speech onset, while proactive commentary remains a protected
+grounded heartbeat. Heartbeats now run every 30–55 seconds with a 75-second
+hard ceiling, use medium reasoning with a 24-second generation allowance,
+receive deeper journal continuity, and may speak 18–55 words. Their prompt
+requires one relevant lore, physics, history, culture, or engineering connection
+and treats zero-gravity, atmospheric, landing, walking, and swimming transitions
+as silent routine movement unless another meaningful event warrants speech.
+
 Version `0.1.0-beta.14` removes audible latency filler from both ordinary grounded conversation and investigation. Realtime now supplies microphone transcription and final speech transport only: each finalized utterance produces one direct grounded reply, while the exact word `investigate` produces one direct grounded visual reply. This removes the competing filler burst and filler-to-answer floor transition that caused short interjections, pauses, and clipped answer openings during live play.
 
 ## Known limitations

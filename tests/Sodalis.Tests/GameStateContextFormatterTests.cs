@@ -535,7 +535,9 @@ public sealed class GameStateContextFormatterTests
             snapshot, [], status, TimeSpan.FromSeconds(3), Now);
 
         Assert.Contains("Status: stale", context);
-        Assert.Contains("Do not present location, target, tool, or condition", context);
+        Assert.Contains("No snapshot fields are supplied", context);
+        Assert.DoesNotContain("Location:", context);
+        Assert.DoesNotContain("Active tool:", context);
     }
 
     [Fact]

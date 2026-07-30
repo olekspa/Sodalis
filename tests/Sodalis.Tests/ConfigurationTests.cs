@@ -9,9 +9,9 @@ public sealed class ConfigurationTests
     {
         var settings = new AppSettings();
 
-        Assert.Equal(14, settings.OwnedVoiceHeartbeatMinimumSeconds);
-        Assert.Equal(26, settings.OwnedVoiceHeartbeatMaximumSeconds);
-        Assert.Equal(36, settings.OwnedVoiceHeartbeatHardMaximumSeconds);
+        Assert.Equal(18, settings.OwnedVoiceHeartbeatMinimumSeconds);
+        Assert.Equal(32, settings.OwnedVoiceHeartbeatMaximumSeconds);
+        Assert.Equal(45, settings.OwnedVoiceHeartbeatHardMaximumSeconds);
         Assert.Equal(1000, settings.OwnedVoiceQuietMilliseconds);
         Assert.Equal("Windows default", settings.OwnedVoicePhysicalMicrophoneContains);
         Assert.Equal(0.025, settings.OwnedVoiceMicrophoneActivityThreshold);
@@ -30,10 +30,10 @@ public sealed class ConfigurationTests
         Assert.Equal("gpt-5.6-luna", settings.OwnedVoiceGroundedModel);
         Assert.Equal("gpt-5.6-luna", settings.OwnedVoiceLookModel);
         Assert.Equal("gpt-5.6-sol", settings.OwnedVoiceInvestigationModel);
-        Assert.Equal("low", settings.OwnedVoiceHeartbeatReasoningEffort);
+        Assert.Equal("medium", settings.OwnedVoiceHeartbeatReasoningEffort);
         Assert.Equal("low", settings.OwnedVoiceLookReasoningEffort);
         Assert.Equal("low", settings.OwnedVoiceInvestigationReasoningEffort);
-        Assert.Equal(12, settings.OwnedVoiceHeartbeatDeadlineSeconds);
+        Assert.Equal(24, settings.OwnedVoiceHeartbeatDeadlineSeconds);
         Assert.Equal(12, settings.OwnedVoiceLookDeadlineSeconds);
         Assert.Equal(8, settings.OwnedVoiceMaximumEvidenceAgeSeconds);
         Assert.Equal(8192, settings.OwnedVoiceGroundedProjectDocMaxBytes);

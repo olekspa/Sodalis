@@ -22,9 +22,9 @@ public sealed class AppSettings
     public int DeliveredFrameTtlMinutes { get; init; } = 360;
     public int SessionSummaryRetentionCount { get; init; } = 50;
     public string OwnedVoicePhysicalMicrophoneContains { get; init; } = "Windows default";
-    public int OwnedVoiceHeartbeatMinimumSeconds { get; init; } = 14;
-    public int OwnedVoiceHeartbeatMaximumSeconds { get; init; } = 26;
-    public int OwnedVoiceHeartbeatHardMaximumSeconds { get; init; } = 36;
+    public int OwnedVoiceHeartbeatMinimumSeconds { get; init; } = 18;
+    public int OwnedVoiceHeartbeatMaximumSeconds { get; init; } = 32;
+    public int OwnedVoiceHeartbeatHardMaximumSeconds { get; init; } = 45;
     public int OwnedVoiceQuietMilliseconds { get; init; } = 1000;
     public int OwnedVoiceActiveConversationWindowSeconds { get; init; } = 45;
     public int OwnedVoiceActiveConversationUtterances { get; init; } = 3;
@@ -37,10 +37,10 @@ public sealed class AppSettings
     public string OwnedVoiceGroundedModel { get; init; } = "gpt-5.6-luna";
     public string OwnedVoiceLookModel { get; init; } = "gpt-5.6-luna";
     public string OwnedVoiceInvestigationModel { get; init; } = "gpt-5.6-sol";
-    public string OwnedVoiceHeartbeatReasoningEffort { get; init; } = "low";
+    public string OwnedVoiceHeartbeatReasoningEffort { get; init; } = "medium";
     public string OwnedVoiceLookReasoningEffort { get; init; } = "low";
     public string OwnedVoiceInvestigationReasoningEffort { get; init; } = "low";
-    public int OwnedVoiceHeartbeatDeadlineSeconds { get; init; } = 12;
+    public int OwnedVoiceHeartbeatDeadlineSeconds { get; init; } = 24;
     public int OwnedVoiceLookDeadlineSeconds { get; init; } = 12;
     public int OwnedVoiceInvestigationDeadlineSeconds { get; init; } = 90;
     public int OwnedVoiceMaximumEvidenceAgeSeconds { get; init; } = 8;

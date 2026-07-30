@@ -39,11 +39,11 @@ public sealed record GroundedTurnProfile(
                 settings.OwnedVoiceHeartbeatReasoningEffort,
                 VisualImageDetailSelector.ForAutomaticTurn(),
                 true,
-                16,
-                10,
+                20,
+                12,
                 TimeSpan.FromSeconds(settings.OwnedVoiceHeartbeatDeadlineSeconds),
-                8,
-                26),
+                14,
+                42),
             GroundedTurnMode.Conversation => new(
                 mode,
                 "traveler conversation",
@@ -55,7 +55,7 @@ public sealed record GroundedTurnProfile(
                 0,
                 TimeSpan.FromSeconds(settings.OwnedVoiceLookDeadlineSeconds),
                 8,
-                45),
+                28),
             GroundedTurnMode.Look => new(
                 mode,
                 "legacy traveler visual",
@@ -176,12 +176,20 @@ public static class GroundedSpeechDeliveryPolicy
             maximumAge);
 }
 
+public static class AutomaticSpeechPreemptionPolicy
+{
+    public static bool ShouldPreemptOnLocalOnset(VoiceFloorOwner owner) =>
+        owner != VoiceFloorOwner.CommittedHeartbeat;
+}
+
 public static class StartupSpeechDeliveryPolicy
 {
     public static VoiceFloorOwner OwnerFor(string? preferredTravelerName) =>
-        string.IsNullOrWhiteSpace(preferredTravelerName)
-            ? VoiceFloorOwner.CoreIntroduction
-            : VoiceFloorOwner.ExplicitVisual;
+        VoiceFloorOwner.CoreIntroduction;
+
+    public static bool ShouldReleaseInputGateOnAudioCompleted(
+        VoiceFloorOwner owner) =>
+        owner == VoiceFloorOwner.CoreIntroduction;
 }
 
 public static class StartupGameReadinessPolicy
@@ -202,8 +210,14 @@ public static class StartupGameReadinessPolicy
                 ProfileKey.Length: > 0,
             }
             || snapshot.Game is null
+            || !string.Equals(
+                snapshot.Game.InputMode,
+                "Character",
+                StringComparison.Ordinal)
             || snapshot.Player?.Alive is not true
-            || snapshot.Game.Paused is true)
+            || snapshot.Game.Paused is true
+            || snapshot.LoopElapsedSeconds is not double loopElapsedSeconds
+            || !double.IsFinite(loopElapsedSeconds))
         {
             return false;
         }
@@ -216,6 +230,7 @@ public sealed class StartupGameReadinessTracker(TimeSpan stabilityWindow)
 {
     private string? _profileKey;
     private DateTimeOffset? _readySince;
+    private long? _initialSnapshotSequence;
 
     public bool Observe(
         TelemetrySnapshot? snapshot,
@@ -233,6 +248,7 @@ public sealed class StartupGameReadinessTracker(TimeSpan stabilityWindow)
         {
             _profileKey = null;
             _readySince = null;
+            _initialSnapshotSequence = null;
             return false;
         }
 
@@ -244,11 +260,14 @@ public sealed class StartupGameReadinessTracker(TimeSpan stabilityWindow)
         {
             _profileKey = profileKey;
             _readySince = now;
+            _initialSnapshotSequence = snapshot!.Sequence;
             return stabilityWindow <= TimeSpan.Zero;
         }
 
         return _readySince is not null
-            && now - _readySince.Value >= stabilityWindow;
+            && now - _readySince.Value >= stabilityWindow
+            && _initialSnapshotSequence is not null
+            && snapshot!.Sequence > _initialSnapshotSequence.Value;
     }
 }
 

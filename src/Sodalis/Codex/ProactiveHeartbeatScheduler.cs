@@ -69,6 +69,17 @@ public sealed class ProactiveHeartbeatScheduler
         }
     }
 
+    public bool ObserveConversationCompleted(DateTimeOffset now)
+    {
+        if (!_pending)
+        {
+            return false;
+        }
+
+        ObserveQuiet(now);
+        return true;
+    }
+
     public bool IsReady(DateTimeOffset now)
     {
         ObserveQuiet(now);

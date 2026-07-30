@@ -271,7 +271,7 @@ public sealed class PersonalityTests
         var director = new MicaCharacterDirector();
 
         Assert.Contains(
-            "Realtime owns ordinary traveler",
+            "Realtime owns each ordinary traveler",
             director.CodexDeveloperInstructions,
             StringComparison.OrdinalIgnoreCase);
     }
@@ -284,17 +284,17 @@ public sealed class PersonalityTests
         var prompt = director.SessionPrompt;
 
         Assert.Contains("# Role and objective", prompt);
-        Assert.Contains("# Realtime conversation ownership", prompt);
+        Assert.Contains("# Realtime ordinary-conversation ownership", prompt);
         Assert.Contains(
-            "owns every ordinary traveler conversation turn",
+            "owns ordinary traveler-invoked conversation turns",
             prompt);
-        Assert.Contains("captured microphone speech directly", prompt);
+        Assert.Contains("never invite speech", prompt);
         Assert.Contains("# Personality and tone", prompt);
         Assert.Contains("# Preambles and tools", prompt);
         Assert.Contains("# Long-session character lock", prompt);
-        Assert.Contains("one to three", prompt);
-        Assert.Contains("12 to 40", prompt);
-        Assert.Contains("5 to 18", prompt);
+        Assert.Contains("one spoken sentence", prompt);
+        Assert.Contains("6 to 18", prompt);
+        Assert.Contains("5 to 14", prompt);
         Assert.Contains("four to seven", prompt);
         Assert.Contains("Do not flirt unless", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Avoid stock bonding phrases", prompt);
@@ -321,10 +321,9 @@ public sealed class PersonalityTests
             prompt,
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains(
-            "captured microphone speech directly",
+            "actual words outrank",
             prompt);
-        Assert.Contains("brief silent response buffer", prompt);
-        Assert.Contains("never audible waiting", prompt);
+        Assert.Contains("current location only", prompt);
         Assert.Contains("laugh when it is genuinely funny", prompt);
         Assert.Contains("Speak that supplied response exactly once", prompt);
         Assert.Contains("No synonym or other", prompt);
@@ -448,7 +447,7 @@ public sealed class PersonalityTests
             director.SessionPrompt,
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains(
-            "owns every ordinary traveler conversation turn",
+            "owns ordinary traveler-invoked conversation turns",
             director.SessionPrompt);
         Assert.Contains(
             "uses the exact standalone word “investigate”",
@@ -464,7 +463,7 @@ public sealed class PersonalityTests
             director.SessionPrompt);
         Assert.Contains("Being in water is not danger by itself", director.SessionPrompt);
         Assert.Contains(
-            "fresh objective state at speech onset",
+            "fresh objective",
             director.CodexDeveloperInstructions);
         Assert.Contains("Never give unsolicited throttle", director.SessionPrompt);
         Assert.Contains(
@@ -557,7 +556,9 @@ public sealed class PersonalityTests
             director.NextDirection());
 
         Assert.Contains("every expedition start while it remains unnamed", unnamed);
-        Assert.Contains("\"I'm Mica.\"", unnamed);
+        Assert.Contains(
+            "\"Hey—Mica here, loud and clear on the radio.\"",
+            unnamed);
         Assert.Contains("Timber Hearth's model-ship builder", unnamed);
         Assert.Contains("Slate's apprentice", unnamed);
         Assert.Contains("Village crater", unnamed);
@@ -581,9 +582,14 @@ public sealed class PersonalityTests
         Assert.Contains("Riebeck", named);
         Assert.Contains("Do not ask for their name again", named);
         Assert.Contains("returning expedition", named);
+        Assert.Contains(
+            "\"Hey—Mica here, loud and clear on the radio.\"",
+            named);
+        Assert.Contains(
+            "\"Good to have you back, Riebeck.\"",
+            named);
         Assert.Contains("newest confirmed journal entry", named);
         Assert.DoesNotContain("every expedition start while it remains unnamed", named);
-        Assert.DoesNotContain("\"I'm Mica.\"", named);
     }
 
     [Theory]
@@ -602,6 +608,8 @@ public sealed class PersonalityTests
     [Theory]
     [InlineData("yes")]
     [InlineData("whatever")]
+    [InlineData("Tell me about")]
+    [InlineData("What should we explore")]
     [InlineData("I think we should launch now")]
     public void TravelerNameSelectionRejectsAmbiguousReplies(string transcript)
     {
@@ -694,17 +702,20 @@ public sealed class PersonalityTests
             startup: false,
             director.NextDirection());
 
-        Assert.Contains("A quiet moment opened on expedition radio", prompt);
+        Assert.Contains("A natural quiet moment opened on expedition radio", prompt);
         Assert.Contains("No screenshot", prompt);
         Assert.Contains("Never claim appearance", prompt);
         Assert.Contains("[SILENT]", prompt);
         Assert.Contains("delighted curiosity", prompt);
         Assert.Contains("scene-safe Hearthian engineering joke", prompt);
         Assert.Contains(
-            "meaningful location or area change",
+            "stable meaningful location",
             prompt);
         Assert.Contains("ship damage", prompt);
         Assert.Contains("specific conversational question", prompt);
+        Assert.Contains("14 to 42 spoken words", prompt);
+        Assert.Contains("zero gravity", prompt);
+        Assert.Contains("protected grounded companionship turn", prompt);
         Assert.Contains(
             "Traveler-invoked grounded conversation owns deeper reasoning",
             prompt);

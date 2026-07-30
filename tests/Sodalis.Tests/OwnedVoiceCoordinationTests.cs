@@ -91,7 +91,7 @@ public sealed class OwnedVoiceCoordinationTests
             GroundedTurnMode.Investigation,
             settings);
 
-        Assert.Equal(("gpt-5.6-luna", "low", "high"), (
+        Assert.Equal(("gpt-5.6-luna", "medium", "high"), (
             heartbeat.Model,
             heartbeat.ReasoningEffort,
             heartbeat.ImageDetail));
@@ -112,11 +112,11 @@ public sealed class OwnedVoiceCoordinationTests
         Assert.True(investigate.IncludeJournal);
         Assert.Equal(TimeSpan.FromSeconds(90), investigate.Deadline);
         Assert.True(heartbeat.IncludeJournal);
-        Assert.Equal(16, heartbeat.RecentJournalLimit);
-        Assert.Equal(10, heartbeat.OpenThreadLimit);
-        Assert.Equal((8, 26), (heartbeat.MinimumWords, heartbeat.MaximumWords));
+        Assert.Equal(20, heartbeat.RecentJournalLimit);
+        Assert.Equal(12, heartbeat.OpenThreadLimit);
+        Assert.Equal((14, 42), (heartbeat.MinimumWords, heartbeat.MaximumWords));
         Assert.Equal(
-            (8, 45),
+            (8, 28),
             (conversation.MinimumWords, conversation.MaximumWords));
         Assert.Equal((25, 60), (look.MinimumWords, look.MaximumWords));
         Assert.Equal(
@@ -136,6 +136,20 @@ public sealed class OwnedVoiceCoordinationTests
         bool expected)
     {
         Assert.Equal(expected, GroundedSpeechDeliveryPolicy.MustDeliver(owner));
+    }
+
+    [Theory]
+    [InlineData(VoiceFloorOwner.CommittedHeartbeat, false)]
+    [InlineData(VoiceFloorOwner.Heartbeat, true)]
+    [InlineData(VoiceFloorOwner.Realtime, true)]
+    [InlineData(VoiceFloorOwner.None, true)]
+    public void CommittedHeartbeatResistsIncidentalLocalSpeechOnset(
+        VoiceFloorOwner owner,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            AutomaticSpeechPreemptionPolicy.ShouldPreemptOnLocalOnset(owner));
     }
 
     [Fact]
@@ -166,7 +180,7 @@ public sealed class OwnedVoiceCoordinationTests
     }
 
     [Fact]
-    public void OnlyUnnamedStartupReceivesCoreIntroductionPriority()
+    public void EveryStartupReceivesCoreIntroductionPriority()
     {
         Assert.Equal(
             VoiceFloorOwner.CoreIntroduction,
@@ -175,19 +189,38 @@ public sealed class OwnedVoiceCoordinationTests
             VoiceFloorOwner.CoreIntroduction,
             StartupSpeechDeliveryPolicy.OwnerFor("   "));
         Assert.Equal(
-            VoiceFloorOwner.ExplicitVisual,
+            VoiceFloorOwner.CoreIntroduction,
             StartupSpeechDeliveryPolicy.OwnerFor("Hatchling"));
     }
 
     [Theory]
-    [InlineData("SolarSystem", true, false, true, true)]
-    [InlineData("EyeOfTheUniverse", true, false, true, true)]
-    [InlineData("TitleScreen", true, false, true, false)]
-    [InlineData("SolarSystem", true, true, true, false)]
-    [InlineData("SolarSystem", false, false, true, false)]
-    [InlineData("SolarSystem", true, false, false, false)]
+    [InlineData(VoiceFloorOwner.CoreIntroduction, true)]
+    [InlineData(VoiceFloorOwner.Realtime, false)]
+    [InlineData(VoiceFloorOwner.CommittedHeartbeat, false)]
+    [InlineData(VoiceFloorOwner.Investigation, false)]
+    public void StartupInputGateReleasesOnlyAfterIntroductionAudioCompletes(
+        VoiceFloorOwner completedOwner,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            StartupSpeechDeliveryPolicy
+                .ShouldReleaseInputGateOnAudioCompleted(completedOwner));
+    }
+
+    [Theory]
+    [InlineData("SolarSystem", "Character", 1.0, true, false, true, true)]
+    [InlineData("EyeOfTheUniverse", "Character", 1.0, true, false, true, true)]
+    [InlineData("SolarSystem", "Menu", 1.0, true, false, true, false)]
+    [InlineData("SolarSystem", "Character", null, true, false, true, false)]
+    [InlineData("TitleScreen", "Character", 1.0, true, false, true, false)]
+    [InlineData("SolarSystem", "Character", 1.0, true, true, true, false)]
+    [InlineData("SolarSystem", "Character", 1.0, false, false, true, false)]
+    [InlineData("SolarSystem", "Character", 1.0, true, false, false, false)]
     public void StartupGreetingRequiresFreshLoadedPlayableGameState(
         string scene,
+        string inputMode,
+        double? loopElapsedSeconds,
         bool playerAlive,
         bool paused,
         bool saveLoaded,
@@ -198,8 +231,8 @@ public sealed class OwnedVoiceCoordinationTests
             1,
             1,
             now,
-            1,
-            new TelemetryGameState(scene, paused, "Character"),
+            loopElapsedSeconds,
+            new TelemetryGameState(scene, paused, inputMode),
             null,
             null,
             new TelemetryPlayerState(
@@ -282,12 +315,55 @@ public sealed class OwnedVoiceCoordinationTests
             status with { SnapshotTimestamp = now.AddSeconds(1) },
             TimeSpan.FromSeconds(3),
             now.AddSeconds(1)));
-        Assert.True(tracker.Observe(
-            snapshot with { TimestampUtc = now.AddSeconds(3) },
+        Assert.False(tracker.Observe(
+            snapshot with
+            {
+                TimestampUtc = now.AddSeconds(3),
+                LoopElapsedSeconds = 1,
+            },
             profileB with { TimestampUtc = now.AddSeconds(3) },
             status with { SnapshotTimestamp = now.AddSeconds(3) },
             TimeSpan.FromSeconds(3),
             now.AddSeconds(3)));
+        Assert.True(tracker.Observe(
+            snapshot with
+            {
+                Sequence = 3,
+                TimestampUtc = now.AddSeconds(4),
+                LoopElapsedSeconds = 1,
+            },
+            profileB with { TimestampUtc = now.AddSeconds(4) },
+            status with { SnapshotTimestamp = now.AddSeconds(4) },
+            TimeSpan.FromSeconds(3),
+            now.AddSeconds(4)));
+    }
+
+    [Fact]
+    public void StartupReadinessDoesNotRequireLoopClockToAdvance()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var tracker = new StartupGameReadinessTracker(
+            TimeSpan.FromSeconds(5));
+        var snapshot = PlayableSnapshot(now);
+        var profile = LoadedProfile(new string('a', 64), now);
+        var status = FreshTelemetryStatus(now);
+
+        Assert.False(tracker.Observe(
+            snapshot,
+            profile,
+            status,
+            TimeSpan.FromSeconds(3),
+            now));
+        Assert.True(tracker.Observe(
+            snapshot with
+            {
+                Sequence = snapshot.Sequence + 1,
+                TimestampUtc = now.AddSeconds(5),
+            },
+            profile with { TimestampUtc = now.AddSeconds(5) },
+            status with { SnapshotTimestamp = now.AddSeconds(5) },
+            TimeSpan.FromSeconds(3),
+            now.AddSeconds(5)));
     }
 
     private static TelemetrySnapshot PlayableSnapshot(DateTimeOffset now) =>
@@ -639,6 +715,44 @@ public sealed class OwnedVoiceCoordinationTests
         Assert.False(scheduler.IsReady(start.AddSeconds(21)));
         Assert.True(scheduler.IsReady(start.AddSeconds(21.5)));
         Assert.Equal(start.AddSeconds(15), scheduler.NextAt);
+    }
+
+    [Fact]
+    public void DueHeartbeatSurvivesConversationCompletion()
+    {
+        var scheduler = new ProactiveHeartbeatScheduler(
+            TimeSpan.FromSeconds(15),
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromSeconds(45),
+            TimeSpan.FromMilliseconds(1500),
+            static (_, _) => 15);
+        var start = DateTimeOffset.UtcNow;
+        scheduler.Arm(start);
+        scheduler.ObserveBusy(start.AddSeconds(16));
+
+        Assert.True(
+            scheduler.ObserveConversationCompleted(start.AddSeconds(20)));
+        Assert.True(scheduler.Pending);
+        Assert.Equal(start.AddSeconds(15), scheduler.NextAt);
+        Assert.False(scheduler.IsReady(start.AddSeconds(21)));
+        Assert.True(scheduler.IsReady(start.AddSeconds(21.5)));
+    }
+
+    [Fact]
+    public void EarlyConversationCompletionStillRequestsRearm()
+    {
+        var scheduler = new ProactiveHeartbeatScheduler(
+            TimeSpan.FromSeconds(15),
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromSeconds(45),
+            TimeSpan.FromMilliseconds(1500),
+            static (_, _) => 15);
+        var start = DateTimeOffset.UtcNow;
+        scheduler.Arm(start);
+
+        Assert.False(
+            scheduler.ObserveConversationCompleted(start.AddSeconds(5)));
+        Assert.False(scheduler.Pending);
     }
 
     [Fact]

@@ -9,11 +9,14 @@ public static partial class TravelerNameSelection
     public const string DirectQuestion =
         "Before we launch into trouble together—what should I call you?";
 
-    public static string? From(ExpeditionProgress progress) =>
-        progress.CompanionMemories
+    public static string? From(ExpeditionProgress progress)
+    {
+        var stored = progress.CompanionMemories
             .LastOrDefault(memory =>
                 string.Equals(memory.Key, MemoryKey, StringComparison.OrdinalIgnoreCase))
-            ?.Value.Trim() is { Length: > 0 } name ? name : null;
+            ?.Value;
+        return TryExtract(stored ?? "", out var name) ? name : null;
+    }
 
     public static bool TryExtract(string transcript, out string name)
     {
@@ -57,7 +60,7 @@ public static partial class TravelerNameSelection
     private static partial Regex NamedReplyPattern();
 
     [GeneratedRegex(
-        @"^(?:yes|yeah|yep|no|nope|okay|ok|sure|whatever|anything|traveler|the traveler)$",
+        @"^(?:yes|yeah|yep|no|nope|okay|ok|sure|whatever|anything|traveler|the traveler|tell me(?:\s+about)?|what(?:'s| is| are| do| should)\b.*|where\b.*|who\b.*|why\b.*|how\b.*)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RejectedReplyPattern();
 

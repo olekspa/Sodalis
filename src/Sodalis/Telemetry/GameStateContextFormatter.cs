@@ -65,7 +65,11 @@ public static class GameStateContextFormatter
         if (!fresh)
         {
             builder.AppendLine(
-                "Do not present location, target, tool, or condition below as current fact.");
+                "No snapshot fields are supplied because stale state is not evidence "
+                + "of the current location, target, tool, person, condition, or scene.");
+            AppendEvents(builder, events, now, includeLoopState);
+            builder.Append("[/OUTER WILDS LIVE TELEMETRY]");
+            return builder.ToString();
         }
 
         AppendValue(builder, "Scene", snapshot.Game?.Scene);

@@ -60,7 +60,9 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         connected to this session. Remain completely silent unless the client
         explicitly appends speech text. When it does, speak only the supplied
         text exactly once, verbatim. Never preface, rewrite, extend, repeat, or
-        follow it with another turn. Developer context is silent control data.
+        follow it with another turn. The supplied text can contain several
+        sentences; continue through its final word even when an earlier
+        sentence sounds complete. Developer context is silent control data.
         """;
     private static readonly TimeSpan GroundedTurnTimeout =
         TimeSpan.FromSeconds(25);
@@ -243,6 +245,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     private TaskCompletionSource<string>? _remoteSdp;
     private TaskCompletionSource<string>? _groundedSpeechRemoteSdp;
     private string? _groundedSpeechAudioId;
+    private VoiceFloorOwner _groundedSpeechAudioOwner;
     private DateTimeOffset _groundedSpeechAudioStartedAt;
     private AutomaticVisualTurnState? _automaticVisualTurn;
     private long _lastTelemetryContextSequence = -1;
@@ -1997,7 +2000,11 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     + "telemetry fields literally; never infer a visible subject "
                     + "from location or nearby NPCs. If a deictic subject is not "
                     + "identified by stable target, interaction, dialogue, or "
-                    + "identity evidence, say that briefly instead of guessing.";
+                    + "identity evidence, say that briefly instead of guessing. "
+                    + "Answer the grammatical subject of the utterance first. "
+                    + "Do not mention or restate the current location unless the "
+                    + "traveler asked where they are or location is indispensable "
+                    + "to the requested answer.";
             }
             var input = new List<object>
             {
@@ -2674,7 +2681,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             // Keep the microphone closed for every audible Mica burst so her own
             // words cannot become traveler speech.
             speechProtectionGeneration = _groundedSpeechInputGate.Begin(
-                allowBargeIn: false,
+                allowBargeIn:
+                    owner == VoiceFloorOwner.CommittedHeartbeat,
                 minimumBargeInHold:
                     owner == VoiceFloorOwner.CommittedHeartbeat
                         ? TimeSpan.FromMilliseconds(
@@ -2913,6 +2921,14 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
     private void OnMicrophoneDataAvailable(object? sender, WaveInEventArgs eventArgs)
     {
+        if (Volatile.Read(ref _startupGreetingPending) != 0)
+        {
+            // Keep menu/loading-room speech from creating realtime assistant
+            // turns before the protected in-world greeting has completed.
+            Volatile.Write(ref _microphonePeak, 0);
+            return;
+        }
+
         var chunk = new byte[eventArgs.BytesRecorded];
         Buffer.BlockCopy(eventArgs.Buffer, 0, chunk, 0, eventArgs.BytesRecorded);
         var peak = MeasurePeak(chunk);
@@ -2984,7 +3000,14 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     AudioId: Volatile.Read(ref _currentAudioId),
                     Owner: _voiceFloor.Snapshot().Owner.ToString(),
                     Reason: "sustained-traveler-speech"));
-            _ = SilenceRealtimeOutputAsync();
+            if (floor.Owner == VoiceFloorOwner.CommittedHeartbeat)
+            {
+                _ = MuteGroundedSpeechForTravelerBargeInAsync();
+            }
+            else
+            {
+                _ = SilenceRealtimeOutputAsync();
+            }
             _log.Info(
                 "Sustained traveler speech opened grounded-response barge-in.");
         }
@@ -3447,7 +3470,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             }
 
             _lastConversationalActivityAt = now;
-            ArmHeartbeat(now);
+            ObserveConversationCompleted(now);
             CompletePendingAssistantQuality();
             TryRunRequestedCharacterRefresh();
             RestoreAfterLocalTravelerPreemptionIfReady();
@@ -3473,6 +3496,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     ?? $"grounded-{now.ToUnixTimeMilliseconds()}"
                 : pending.Key;
             _groundedSpeechAudioId = audioId;
+            _groundedSpeechAudioOwner = _voiceFloor.Snapshot().Owner;
             _groundedSpeechAudioStartedAt = now;
             if (_pendingSpeechRequests.TryRemove(
                     audioId,
@@ -3505,12 +3529,13 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
         var completedAudioId =
             Interlocked.Exchange(ref _groundedSpeechAudioId, null);
+        var completedOwner = _groundedSpeechAudioOwner;
+        _groundedSpeechAudioOwner = VoiceFloorOwner.None;
         if (completedAudioId is null)
         {
             return;
         }
 
-        var floor = _voiceFloor.Snapshot();
         var elapsedMilliseconds = _groundedSpeechAudioStartedAt == default
             ? (double?)null
             : Math.Max(
@@ -3523,12 +3548,27 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 now,
                 "audio.completed",
                 AudioId: completedAudioId,
-                Owner: floor.Owner.ToString(),
+                Owner: completedOwner.ToString(),
                 Reason: "grounded-speech-lane",
                 ElapsedMilliseconds: elapsedMilliseconds));
         _groundedSpeechInputGate.End();
-        _voiceFloor.Release(floor.Owner, floor.CorrelationId);
-        if (floor.Owner == VoiceFloorOwner.Investigation)
+        if (completedOwner == VoiceFloorOwner.CommittedHeartbeat)
+        {
+            Interlocked.CompareExchange(
+                ref _pendingCommittedHeartbeatAudioId,
+                null,
+                completedAudioId);
+        }
+        _voiceFloor.Release(completedOwner, completedAudioId);
+        if (StartupSpeechDeliveryPolicy
+            .ShouldReleaseInputGateOnAudioCompleted(completedOwner))
+        {
+            Interlocked.Exchange(ref _startupGreetingPending, 0);
+            _log.Info(
+                "Mica's protected startup greeting completed; traveler "
+                + "microphone input is now enabled.");
+        }
+        if (completedOwner == VoiceFloorOwner.Investigation)
         {
             Interlocked.Exchange(ref _durableInvestigationTranscript, null);
             Interlocked.Exchange(ref _durableInvestigationFrame, null);
@@ -3536,7 +3576,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         }
 
         _lastConversationalActivityAt = now;
-        ArmHeartbeat(now);
+        ObserveConversationCompleted(now);
         CompletePendingAssistantQuality();
         TryRunRequestedCharacterRefresh();
         _ = RemuteGroundedSpeechAndRestoreRealtimeAsync();
@@ -3608,7 +3648,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 Interlocked.Exchange(ref _travelerSpeaking, 0);
                 _voiceFloor.Release(VoiceFloorOwner.Traveler);
                 _lastConversationalActivityAt = now;
-                ArmHeartbeat(now);
+                ObserveConversationCompleted(now);
                 _sessionTelemetry.RecordLifecycle(
                     new OwnedVoiceLifecycleEvent(
                         now,
@@ -3837,7 +3877,6 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 }
             }
 
-            Interlocked.Exchange(ref _startupGreetingPending, 0);
         }
         catch (OperationCanceledException) when (
             cancellationToken.IsCancellationRequested)
@@ -3872,7 +3911,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         var maximumAge = TimeSpan.FromSeconds(
             _settings.TelemetryStaleAfterSeconds);
         var readiness = new StartupGameReadinessTracker(
-            TimeSpan.FromMilliseconds(1500));
+            TimeSpan.FromSeconds(5));
         _log.Info(
             "Mica's startup greeting is waiting for a stable selected profile "
             + "in a loaded playable game state.");
@@ -3942,6 +3981,14 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         JsonElement parameters,
         bool promotedProvisional = false)
     {
+        if (Volatile.Read(ref _startupGreetingPending) != 0)
+        {
+            _log.Info(
+                "Discarded a pre-expedition traveler transcript while Mica's "
+                + "startup greeting gate was closed.");
+            return;
+        }
+
         if (!parameters.TryGetProperty("text", out var textProperty))
         {
             return;
@@ -4997,6 +5044,10 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             _groundedSpeechInputGate.End(generation);
             if (_voiceFloor.Release(owner, correlationId))
             {
+                if (owner == VoiceFloorOwner.CoreIntroduction)
+                {
+                    Interlocked.Exchange(ref _startupGreetingPending, 0);
+                }
                 _sessionTelemetry.RecordLifecycle(
                     new OwnedVoiceLifecycleEvent(
                         DateTimeOffset.UtcNow,
@@ -5327,6 +5378,11 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         }
 
         var floor = _voiceFloor.Snapshot();
+        if (!AutomaticSpeechPreemptionPolicy.ShouldPreemptOnLocalOnset(
+                floor.Owner))
+        {
+            return [];
+        }
         if (automaticTurn is null
             && floor.Owner != VoiceFloorOwner.CommittedHeartbeat)
         {
@@ -5372,6 +5428,27 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         _log.Info(
             "Local traveler speech preempted automatic telemetry before transcript commit.");
         return bufferedChunks;
+    }
+
+    private async Task MuteGroundedSpeechForTravelerBargeInAsync()
+    {
+        try
+        {
+            if (_groundedSpeechWebRtc is not null)
+            {
+                await _groundedSpeechWebRtc.SetOutputMutedAsync(
+                    true,
+                    CancellationToken.None);
+            }
+
+            await RestoreRealtimeOutputAsync();
+        }
+        catch (Exception exception)
+        {
+            _log.Warning(
+                "Could not hand the floor from a committed heartbeat to "
+                + $"sustained traveler speech: {exception.Message}");
+        }
     }
 
     private void RestoreAfterLocalTravelerPreemptionIfReady()
@@ -6012,9 +6089,14 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     {
         _realtimeGuidanceCache.Invalidate();
         _ = RefreshRealtimeGuidanceCacheAsync();
-        _ = PushTelemetryContextAsync(
-            $"event:{telemetryEvent.Type}",
-            telemetryEvent.EventId);
+        _diagnosticTrace.Record(
+            "telemetry.realtime-event-suppressed",
+            new
+            {
+                telemetryEvent.Type,
+                telemetryEvent.EventId,
+                reason = "grounded-heartbeat-owns-proactive-game-state",
+            });
     }
 
     private async Task PushTelemetryContextAsync(
@@ -6780,6 +6862,21 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             null);
         latencyBridgeCancellation?.Cancel();
         _ = Interlocked.Exchange(ref _latencyBridgeTask, Task.CompletedTask);
+    }
+
+    private void ObserveConversationCompleted(DateTimeOffset now)
+    {
+        if (_heartbeatScheduler.ObserveConversationCompleted(now))
+        {
+            // A due heartbeat remains queued while realtime conversation owns
+            // the radio. It may run after the required quiet interval instead
+            // of being pushed to a brand-new cadence window by every utterance
+            // or realtime audio completion.
+            UpdateNextVisualTurnStatus();
+            return;
+        }
+
+        ArmHeartbeat(now);
     }
 
     private sealed class StartupGameStateChangedException : Exception;
