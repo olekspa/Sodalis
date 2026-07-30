@@ -52,6 +52,10 @@ public sealed class GroundedLatencyBridgeDirector
     private static readonly string[][] InvestigationFillerStages =
     [
         [
+            "Mm-mm, mm-mmâ€¦ oh, this has my full attention.",
+            "Doo-doo, mmâ€¦ now you have me completely curious.",
+            "Hm-hm-hmmmâ€¦ all right, curiosity has the controls.",
+            "Mmm, ba-da-dumâ€¦ there goes my scientific self-control.",
             "Oh, this has my full attention.",
             "Now you have me completely curious.",
             "All right, curiosity has the controls.",
@@ -81,6 +85,18 @@ public sealed class GroundedLatencyBridgeDirector
             "I think we can corner this cleanly.",
             "Our next move is becoming clearer.",
         ],
+    ];
+
+    private static readonly string[] ConversationFillers =
+    [
+        "Mm-mm, mm-mmâ€¦",
+        "Doo-doo, mmâ€¦",
+        "Hm-hm-hmmmâ€¦",
+        "Mmm, ba-da-dumâ€¦",
+        "Hehâ€¦ one good thought.",
+        "Oohâ€”wait.",
+        "Pffâ€¦ okay, brain, behave.",
+        "Mmâ€¦ nearly.",
     ];
 
     private static readonly TimeSpan[] InvestigationFillerDelays =
@@ -133,6 +149,16 @@ public sealed class GroundedLatencyBridgeDirector
         }
 
         return beats;
+    }
+
+    public InvestigationFillerBeat NextConversationFillerBeat()
+    {
+        var sequence = Interlocked.Increment(ref _sequence) - 1;
+        var text = ConversationFillers[sequence % ConversationFillers.Length];
+        return new InvestigationFillerBeat(
+            TimeSpan.FromMilliseconds(850),
+            text,
+            OpeningKey(text));
     }
 
     private static string OpeningKey(string text)

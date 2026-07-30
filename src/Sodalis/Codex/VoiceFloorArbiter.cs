@@ -7,9 +7,10 @@ public enum VoiceFloorOwner
     Realtime = 2,
     Traveler = 3,
     CommittedHeartbeat = 4,
-    ExplicitVisual = 5,
-    Investigation = 6,
-    CoreIntroduction = 7,
+    GroundedTraveler = 5,
+    ExplicitVisual = 6,
+    Investigation = 7,
+    CoreIntroduction = 8,
 }
 
 public sealed record VoiceFloorDecision(

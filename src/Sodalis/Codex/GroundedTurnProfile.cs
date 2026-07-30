@@ -7,6 +7,7 @@ namespace Sodalis.Codex;
 public enum GroundedTurnMode
 {
     Heartbeat,
+    Conversation,
     Look,
     Investigation,
     Startup,
@@ -42,6 +43,18 @@ public sealed record GroundedTurnProfile(
                 6,
                 TimeSpan.FromSeconds(settings.OwnedVoiceHeartbeatDeadlineSeconds),
                 25,
+                55),
+            GroundedTurnMode.Conversation => new(
+                mode,
+                "traveler conversation",
+                settings.OwnedVoiceGroundedModel,
+                "low",
+                VisualImageDetailSelector.ForAutomaticTurn(),
+                false,
+                0,
+                0,
+                TimeSpan.FromSeconds(settings.OwnedVoiceLookDeadlineSeconds),
+                8,
                 55),
             GroundedTurnMode.Look => new(
                 mode,
@@ -144,7 +157,8 @@ public static class GroundedVisualStatePolicy
 public static class GroundedSpeechDeliveryPolicy
 {
     public static bool MustDeliver(VoiceFloorOwner owner) =>
-        owner is VoiceFloorOwner.ExplicitVisual
+        owner is VoiceFloorOwner.GroundedTraveler
+            or VoiceFloorOwner.ExplicitVisual
             or VoiceFloorOwner.Investigation
             or VoiceFloorOwner.CommittedHeartbeat
             or VoiceFloorOwner.CoreIntroduction;

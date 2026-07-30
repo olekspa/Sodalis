@@ -48,6 +48,7 @@ public sealed class AppSettings
     public int OwnedVoiceAutomaticCommitMilliseconds { get; init; } = 2500;
     public int OwnedVoiceGroundedBargeInHoldMilliseconds { get; init; } = 500;
     public int OwnedVoiceHeartbeatBargeInHoldMilliseconds { get; init; } = 1500;
+    public bool OwnedVoiceDiagnosticContentLoggingEnabled { get; init; }
     public bool TelemetryEnabled { get; init; } = true;
     public int TelemetryWebSocketPort { get; init; } = 27831;
     public int TelemetryStaleAfterSeconds { get; init; } = 3;

@@ -306,7 +306,13 @@ Useful logs:
 
 Microphone PCM remains in memory and is never written to disk.
 
-Complete Voice transcripts are not persisted. During an owned-Voice session the app retains aggregate quality counters and six compact in-memory turn fingerprints. Stopping Voice writes only aggregate session diagnostics; no response body or traveler utterance is included. A short normalized opening key may appear in tray diagnostics or a repair log when Mica repeats it; the response body is not stored.
+Complete Voice transcripts are not persisted by default. During an owned-Voice session the app retains aggregate quality counters and six compact in-memory turn fingerprints. Stopping Voice writes only aggregate session diagnostics; no response body or traveler utterance is included. A short normalized opening key may appear in tray diagnostics or a repair log when Mica repeats it; the response body is not stored. An explicit diagnostic-content setting can temporarily write exact transcript deltas, full telemetry prompts, grounded prompts and responses, and lifecycle events to a sensitive JSONL trace; audio payload bytes are omitted.
+
+### July 29 finalized-transcript and echo repair
+
+The 23:01 acceptance session contained only 22 finalized traveler turns but produced 50 local microphone onsets and 78 audible completions. A developer telemetry item containing `Location: Timber Hearth` was appended at microphone onset. Realtime treated that context update as conversational input, spoke the location before the traveler finished, and the synthetic microphone path—with no acoustic echo cancellation—recognized fragments of Mica’s own output as new traveler speech. The corrupted partial history then displaced grammatical query routing, repeated the traveler’s words, and supported hallucinated building and exhibit guesses. The session recorded zero investigation requests, so its screenshot capture and filler path never activated.
+
+Version `0.1.0-beta.4` makes realtime a muted transcription and exact-speech transport. Every finalized traveler utterance is routed once to the isolated grounded thread with a fresh complete telemetry block. Mid-session telemetry, character, and visual-link developer messages are no longer appended to realtime. All audible Mica output is half-duplex, preventing speaker leakage from reopening traveler speech. Ordinary turns may add one delayed humm, laugh, or thinking sound; `investigate` retains its longer protected filler sequence. A temporary full-content diagnostic mode captures word-level transcript notifications, exact finalized utterances, full telemetry, prompts, model responses, and lifecycle events for the next acceptance run.
 
 ## Known limitations
 

@@ -172,6 +172,27 @@ public sealed class PersonalityTests
             });
     }
 
+    [Fact]
+    public void ConversationFillersIncludeDelayedHummingAndCuteVocalBeats()
+    {
+        var director = new GroundedLatencyBridgeDirector();
+        var beats = Enumerable.Range(0, 8)
+            .Select(_ => director.NextConversationFillerBeat())
+            .ToArray();
+
+        Assert.All(
+            beats,
+            beat => Assert.Equal(
+                TimeSpan.FromMilliseconds(850),
+                beat.DelayBefore));
+        Assert.Contains(
+            beats,
+            beat => beat.Text.Contains("mm", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(
+            beats,
+            beat => beat.Text.Contains("heh", StringComparison.OrdinalIgnoreCase));
+    }
+
     [Theory]
     [InlineData(
         "I think the tower controls the lights",
@@ -215,6 +236,8 @@ public sealed class PersonalityTests
         var prompt = director.SessionPrompt;
 
         Assert.Contains("# Role and objective", prompt);
+        Assert.Contains("# Realtime transport boundary", prompt);
+        Assert.Contains("produce zero words, zero audio", prompt);
         Assert.Contains("# Personality and tone", prompt);
         Assert.Contains("# Preambles and tools", prompt);
         Assert.Contains("# Long-session character lock", prompt);
@@ -256,6 +279,9 @@ public sealed class PersonalityTests
         Assert.Contains(
             "\"Who am I?\" and \"What is my name?\" ask about the traveler",
             prompt);
+        Assert.Contains(
+            "Never guess a building, cave, exhibit",
+            director.CodexDeveloperInstructions);
         Assert.Contains(
             "Do not turn uncertainty, a nearby NPC, or a conversational pause",
             director.CodexDeveloperInstructions);

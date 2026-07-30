@@ -83,6 +83,9 @@ public sealed class OwnedVoiceCoordinationTests
         var heartbeat = GroundedTurnProfile.For(
             GroundedTurnMode.Heartbeat,
             settings);
+        var conversation = GroundedTurnProfile.For(
+            GroundedTurnMode.Conversation,
+            settings);
         var look = GroundedTurnProfile.For(GroundedTurnMode.Look, settings);
         var investigate = GroundedTurnProfile.For(
             GroundedTurnMode.Investigation,
@@ -93,6 +96,10 @@ public sealed class OwnedVoiceCoordinationTests
             heartbeat.ReasoningEffort,
             heartbeat.ImageDetail));
         Assert.Equal(("gpt-5.6-luna", "low", "high"), (
+            conversation.Model,
+            conversation.ReasoningEffort,
+            conversation.ImageDetail));
+        Assert.Equal(("gpt-5.6-luna", "low", "high"), (
             look.Model,
             look.ReasoningEffort,
             look.ImageDetail));
@@ -101,9 +108,13 @@ public sealed class OwnedVoiceCoordinationTests
             investigate.ReasoningEffort,
             investigate.ImageDetail));
         Assert.False(look.IncludeJournal);
+        Assert.False(conversation.IncludeJournal);
         Assert.True(investigate.IncludeJournal);
         Assert.Equal(TimeSpan.FromSeconds(90), investigate.Deadline);
         Assert.Equal((25, 55), (heartbeat.MinimumWords, heartbeat.MaximumWords));
+        Assert.Equal(
+            (8, 55),
+            (conversation.MinimumWords, conversation.MaximumWords));
         Assert.Equal((25, 60), (look.MinimumWords, look.MaximumWords));
         Assert.Equal(
             (70, 100),

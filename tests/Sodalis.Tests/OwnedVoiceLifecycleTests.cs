@@ -183,7 +183,7 @@ public sealed class OwnedVoiceLifecycleTests
     }
 
     [Fact]
-    public async Task CompletedOrdinaryWordReleasesProvisionalInvestigation()
+    public async Task CompletedOrdinaryWordQueuesOneGroundedConversationTurn()
     {
         var (service, dataDirectory) = CreateService();
         SetPrivateField(service, "_threadId", "voice-thread");
@@ -216,7 +216,8 @@ public sealed class OwnedVoiceLifecycleTests
             GetPrivateField(service, "_voiceFloor")).Snapshot();
         Assert.Equal(VoiceFloorOwner.None, floor.Owner);
         Assert.Equal(0, GetPrivateField(service, "_provisionalVisualMute"));
-        Assert.Equal(0, GetPrivateField(service, "_suppressDelegatedVoiceResponses"));
+        Assert.Equal(1, GetPrivateField(service, "_suppressDelegatedVoiceResponses"));
+        Assert.Equal(1, GetPrivateField(service, "_pendingUserTranscripts"));
 
         await service.DisposeAsync();
         Directory.Delete(dataDirectory, recursive: true);
@@ -275,7 +276,7 @@ public sealed class OwnedVoiceLifecycleTests
     }
 
     [Fact]
-    public async Task RealtimeOutputAllowsSustainedBufferedTravelerBargeIn()
+    public async Task RealtimeOutputKeepsEchoGateClosedForSyntheticMicrophone()
     {
         var (service, dataDirectory) = CreateService();
         var floor = Assert.IsType<VoiceFloorArbiter>(
@@ -302,8 +303,8 @@ public sealed class OwnedVoiceLifecycleTests
                 TimeSpan.FromMilliseconds(500));
         }
 
-        Assert.True(decision.BargeInGrantedNow);
-        Assert.Equal(6, decision.Chunks.Count);
+        Assert.False(decision.BargeInGrantedNow);
+        Assert.Empty(decision.Chunks);
 
         await service.DisposeAsync();
         Directory.Delete(dataDirectory, recursive: true);

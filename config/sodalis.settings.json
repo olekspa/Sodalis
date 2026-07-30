@@ -45,6 +45,7 @@
   "ownedVoiceAutomaticCommitMilliseconds": 2500,
   "ownedVoiceGroundedBargeInHoldMilliseconds": 500,
   "ownedVoiceHeartbeatBargeInHoldMilliseconds": 1500,
+  "ownedVoiceDiagnosticContentLoggingEnabled": false,
   "telemetryEnabled": true,
   "telemetryWebSocketPort": 27831,
   "telemetryStaleAfterSeconds": 3,
