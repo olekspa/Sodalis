@@ -274,6 +274,41 @@ public sealed class OwnedVoiceLifecycleTests
         Directory.Delete(dataDirectory, recursive: true);
     }
 
+    [Fact]
+    public async Task RealtimeOutputAllowsSustainedBufferedTravelerBargeIn()
+    {
+        var (service, dataDirectory) = CreateService();
+        var floor = Assert.IsType<VoiceFloorArbiter>(
+            GetPrivateField(service, "_voiceFloor"));
+        Assert.True(floor.TryAcquire(
+            VoiceFloorOwner.Realtime,
+            "realtime-test",
+            DateTimeOffset.UtcNow).Acquired);
+
+        InvokeOutputActivity(service, active: true);
+
+        var gate = Assert.IsType<GroundedSpeechInputGate>(
+            GetPrivateField(service, "_groundedSpeechInputGate"));
+        var now = DateTimeOffset.UtcNow;
+        GroundedSpeechInputDecision decision =
+            new([], BargeInGrantedNow: false);
+        for (var index = 0; index <= 5; index++)
+        {
+            decision = gate.Process(
+                new[] { (byte)index },
+                peak: 0.1,
+                activityThreshold: 0.025,
+                now + TimeSpan.FromMilliseconds(index * 100),
+                TimeSpan.FromMilliseconds(500));
+        }
+
+        Assert.True(decision.BargeInGrantedNow);
+        Assert.Equal(6, decision.Chunks.Count);
+
+        await service.DisposeAsync();
+        Directory.Delete(dataDirectory, recursive: true);
+    }
+
     private static (SodalisOwnedVoiceService Service, string DataDirectory)
         CreateService()
     {
@@ -329,6 +364,17 @@ public sealed class OwnedVoiceLifecycleTests
             BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(method);
         method.Invoke(service, null);
+    }
+
+    private static void InvokeOutputActivity(
+        SodalisOwnedVoiceService service,
+        bool active)
+    {
+        var method = typeof(SodalisOwnedVoiceService).GetMethod(
+            "OnWebRtcOutputActivityChanged",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(method);
+        method.Invoke(service, [null, active]);
     }
 
     private static object? GetPrivateField(

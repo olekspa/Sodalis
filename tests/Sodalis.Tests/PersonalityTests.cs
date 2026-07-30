@@ -251,6 +251,15 @@ public sealed class PersonalityTests
         Assert.Contains("Never say ID", director.CodexDeveloperInstructions);
         Assert.Contains("NEARBY means exactly one canonical NPC", director.CodexDeveloperInstructions);
         Assert.Contains(
+            "\"Where am I?\" and other location questions use Location and Area only",
+            prompt);
+        Assert.Contains(
+            "\"Who am I?\" and \"What is my name?\" ask about the traveler",
+            prompt);
+        Assert.Contains(
+            "Do not turn uncertainty, a nearby NPC, or a conversational pause",
+            director.CodexDeveloperInstructions);
+        Assert.Contains(
             "never initiate a complaint about an unclear identity",
             director.BuildTelemetryTurnPrompt(
                 false,
@@ -768,6 +777,29 @@ public sealed class PersonalityTests
     }
 
     [Fact]
+    public void ResponseEvaluatorRejectsGenericQuietHoldingPattern()
+    {
+        var evaluation = MicaResponseEvaluator.Evaluate(
+            "No rush. Let's hang here and listen; give them space to breathe.");
+
+        Assert.True(evaluation.HasHoldingPatternFiller);
+        Assert.NotNull(evaluation.Correction);
+        Assert.Contains("actual question directly", evaluation.Correction);
+        Assert.True(evaluation.QualityScore < 100);
+    }
+
+    [Fact]
+    public void ResponseEvaluatorAllowsOneContextualPatiencePhrase()
+    {
+        var evaluation = MicaResponseEvaluator.Evaluate(
+            "No rush—the signal is still strengthening, so take the reading when it stabilizes.");
+
+        Assert.Equal(1, evaluation.HoldingPatternMarkerCount);
+        Assert.False(evaluation.HasHoldingPatternFiller);
+        Assert.Equal(100, evaluation.QualityScore);
+    }
+
+    [Fact]
     public void ResponseEvaluatorRejectsOverlongStackedRomanticFlirting()
     {
         var evaluation = MicaResponseEvaluator.Evaluate(
@@ -811,6 +843,25 @@ public sealed class PersonalityTests
         Assert.Contains("repetitive", second.Correction);
         Assert.Contains("Retire “hmm”", second.Correction);
         Assert.True(second.AdjustedQualityScore < 100);
+    }
+
+    [Fact]
+    public void ConversationTrackerEscalatesRepeatedQuietHoldingPattern()
+    {
+        var tracker = new MicaConversationQualityTracker();
+        const string firstText = "No rush; give them space to breathe.";
+        const string secondText = "We can keep quiet and wait for them.";
+
+        _ = tracker.EvaluateAndRemember(
+            firstText,
+            MicaResponseEvaluator.Evaluate(firstText));
+        var second = tracker.EvaluateAndRemember(
+            secondText,
+            MicaResponseEvaluator.Evaluate(secondText));
+
+        Assert.True(second.HoldingPatternDrift);
+        Assert.NotNull(second.Correction);
+        Assert.Contains("repeated generic waiting", second.Correction);
     }
 
     [Fact]

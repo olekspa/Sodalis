@@ -2738,9 +2738,17 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         if (inputDecision.BargeInGrantedNow)
         {
             var floor = _voiceFloor.Snapshot();
-            if (floor.Owner is VoiceFloorOwner.CommittedHeartbeat
+            if (floor.Owner is VoiceFloorOwner.Realtime
+                or VoiceFloorOwner.CommittedHeartbeat
                 or VoiceFloorOwner.ExplicitVisual)
             {
+                if (floor.Owner == VoiceFloorOwner.Realtime)
+                {
+                    Interlocked.Exchange(
+                        ref _localTravelerPreemptionMute,
+                        1);
+                }
+
                 _voiceFloor.Release(
                     floor.Owner,
                     floor.CorrelationId);
@@ -3049,11 +3057,14 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             {
                 // The microphone is captured by NAudio and injected into a
                 // synthetic WebRTC track, so browser acoustic echo cancellation
-                // cannot remove playback leakage. Keep realtime replies
-                // half-duplex to prevent Mica's output from returning as fresh
-                // traveler input and producing echo/stutter response loops.
+                // cannot remove playback leakage. Buffer the initial audio while
+                // output is active, but grant sustained traveler speech barge-in
+                // and release the complete buffered phrase so its opening words
+                // are not clipped.
                 _groundedSpeechInputGate.Begin(
-                    allowBargeIn: false,
+                    allowBargeIn: true,
+                    minimumBargeInHold: TimeSpan.FromMilliseconds(
+                        _settings.OwnedVoiceGroundedBargeInHoldMilliseconds),
                     endOnOutputCompletion: true);
                 _groundedSpeechInputGate.ObserveOutputActivity(active: true);
                 _sessionTelemetry.RecordLifecycle(
@@ -3186,6 +3197,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             ArmHeartbeat(now);
             CompletePendingAssistantQuality();
             TryRunRequestedCharacterRefresh();
+            RestoreAfterLocalTravelerPreemptionIfReady();
         }
     }
 
@@ -4893,7 +4905,12 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     {
         if (_staleSpeechDrainTracker.Pending
             || Volatile.Read(ref _investigationInProgress) != 0
-            || Interlocked.Exchange(
+            || IsVoiceOutputActive())
+        {
+            return;
+        }
+
+        if (Interlocked.Exchange(
                 ref _localTravelerPreemptionMute,
                 0) == 0)
         {

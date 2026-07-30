@@ -29,6 +29,12 @@ public static class GameStateContextFormatter
             "Area names are private positioning aids, not proof that the traveler "
             + "has discovered or named an unresolved place.");
         builder.AppendLine(
+            "Route each question to the matching evidence. For 'where am I' or another "
+            + "location question, answer from Location and Area only and ignore dialogue, "
+            + "look-target, and nearby-person identity. For 'who is this/that/beside me', "
+            + "use person Identity evidence. For 'who am I' or 'what is my name', use the "
+            + "traveler's stored self-identity and never an NPC identity.");
+        builder.AppendLine(
             "For questions about the loop clock, use the exact fresh elapsed and "
             + "remaining values below; never estimate them from conversation.");
 

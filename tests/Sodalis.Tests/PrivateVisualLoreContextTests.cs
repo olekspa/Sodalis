@@ -241,6 +241,32 @@ public sealed class PrivateVisualLoreContextTests
     }
 
     [Fact]
+    public void RealtimeGuidanceCarriesTravelerSelfIdentity()
+    {
+        var context = new PrivateVisualLoreContext(Corpus);
+        var progress = new ExpeditionProgress
+        {
+            GameProgress = ProgressAfterFirstReset(),
+            CompanionMemories =
+            [
+                new CompanionMemoryRecord(
+                    "preferred-name",
+                    "Alex",
+                    DateTimeOffset.UtcNow),
+            ],
+        };
+
+        var guidance = context.BuildRealtimeGuidanceContext(
+            progress,
+            new ExpeditionJournalBriefing(1, [], []),
+            "Timber Hearth village");
+
+        Assert.Contains("preferred name is Alex", guidance);
+        Assert.Contains("answer Alex directly", guidance);
+        Assert.Contains("ignore all NPC identity evidence", guidance);
+    }
+
+    [Fact]
     public void RealtimeGuidanceRanksOnlyDlcBeforeApplyingItsResultLimit()
     {
         const string mixedCorpus = """

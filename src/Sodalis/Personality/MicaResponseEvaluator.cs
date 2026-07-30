@@ -19,6 +19,8 @@ public sealed record MicaResponseEvaluation(
     bool HasRelationshipOrHumorBeat,
     bool IsQuestionDominated,
     bool IsOverlong,
+    int HoldingPatternMarkerCount,
+    bool HasHoldingPatternFiller,
     int QualityScore,
     string? Correction);
 
@@ -54,6 +56,9 @@ public static partial class MicaResponseEvaluator
             && questionCount * 2 >= sentenceCount;
         var overlong = wordCount > 120 || sentenceCount > 9;
         var expressive = expressiveCount > 0;
+        var holdingPatternMarkerCount =
+            HoldingPatternFiller().Matches(normalized).Count;
+        var holdingPatternFiller = holdingPatternMarkerCount >= 2;
         var corrections = new List<string>();
         var qualityScore = 100;
         if (forbidden)
@@ -124,6 +129,15 @@ public static partial class MicaResponseEvaluator
                 + "to carry the rest.");
         }
 
+        if (holdingPatternFiller)
+        {
+            qualityScore -= 20;
+            corrections.Add(
+                "The previous turn drifted into generic waiting or listening filler. "
+                + "Answer the traveler's actual question directly; mention quiet, waiting, "
+                + "or listening only when explicitly requested or grounded in a current sound.");
+        }
+
         return new MicaResponseEvaluation(
             wordCount,
             sentenceCount,
@@ -141,6 +155,8 @@ public static partial class MicaResponseEvaluator
             relationshipOrHumor,
             questionDominated,
             overlong,
+            holdingPatternMarkerCount,
+            holdingPatternFiller,
             Math.Max(0, qualityScore),
             corrections.Count == 0 ? null : string.Join(" ", corrections));
     }
@@ -202,6 +218,13 @@ public static partial class MicaResponseEvaluator
         + @"emotional\s+abandonment)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PossessiveFlirt();
+
+    [GeneratedRegex(
+        @"\b(?:keep\s+quiet|hang\s+(?:here|back)\s+and\s+listen|"
+        + @"space\s+to\s+breathe|no\s+rush|wait\s+for\s+(?:them|it)|"
+        + @"too\s+much\s+quiet|just\s+sit\s+with\s+the\s+silence)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HoldingPatternFiller();
 
     [GeneratedRegex(
         @"\b(?:Nomai|Hearthian|Eye|quantum|gravity|gravitational|orbit|orbital|"

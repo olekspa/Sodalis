@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using Sodalis.Configuration;
+using Sodalis.Personality;
 
 namespace Sodalis.Lore;
 
@@ -403,9 +404,18 @@ public sealed class PrivateVisualLoreContext
             RevealedFacts(progress),
             query,
             maximumResults: 3);
+        var preferredTravelerName = TravelerNameSelection.From(progress);
 
         var builder = new StringBuilder();
         builder.AppendLine("[SODALIS REALTIME GUIDANCE — private, never quote or mention]");
+        builder.AppendLine(
+            string.IsNullOrWhiteSpace(preferredTravelerName)
+                ? "Traveler self-identity: no preferred name is stored. If asked 'who am I' "
+                    + "or 'what is my name', say that Mica does not know yet; never substitute "
+                    + "a nearby NPC name."
+                : $"Traveler self-identity: preferred name is {preferredTravelerName}. "
+                    + "If asked 'who am I' or 'what is my name', answer "
+                    + $"{preferredTravelerName} directly and ignore all NPC identity evidence.");
         if (firstExpedition)
         {
             builder.AppendLine(

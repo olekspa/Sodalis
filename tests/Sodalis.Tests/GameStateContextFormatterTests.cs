@@ -42,6 +42,12 @@ public sealed class GameStateContextFormatterTests
             "Current loop timer: #8; 05:15 elapsed; 16:45 remaining",
             context);
         Assert.Contains("never estimate them from conversation", context);
+        Assert.Contains(
+            "For 'where am I' or another location question, answer from Location and Area only",
+            context);
+        Assert.Contains(
+            "For 'who am I' or 'what is my name', use the traveler's stored self-identity",
+            context);
     }
 
     [Fact]

@@ -13,6 +13,7 @@ public sealed record MicaConversationContinuityEvaluation(
     bool ChronicBrevity,
     bool ExpressiveDrought,
     bool PlayfulnessDrought,
+    bool HoldingPatternDrift,
     int AdjustedQualityScore,
     string? Correction);
 
@@ -73,6 +74,9 @@ public sealed partial class MicaConversationQualityTracker
                 && !expressiveExempt
                 && recentFive.Count(item =>
                     item.IsSubstantive && !item.HasHumorBeat) == 5;
+            var holdingPatternDrift = fingerprint.HasHoldingPatternFiller
+                && recent.TakeLast(2).Any(
+                    static item => item.HasHoldingPatternFiller);
 
             var corrections = new List<string>();
             var adjustedQualityScore = response.QualityScore;
@@ -135,6 +139,15 @@ public sealed partial class MicaConversationQualityTracker
                     + "safety decision, then return to useful evidence.");
             }
 
+            if (holdingPatternDrift)
+            {
+                adjustedQualityScore -= 20;
+                corrections.Add(
+                    "Replies have repeated generic waiting or listening filler. Answer the "
+                    + "next traveler question directly and do not mention quiet, waiting, or "
+                    + "listening unless it was explicitly requested or a current sound matters.");
+            }
+
             _history.Enqueue(fingerprint);
             while (_history.Count > HistoryLimit)
             {
@@ -158,6 +171,7 @@ public sealed partial class MicaConversationQualityTracker
                 chronicBrevity,
                 expressiveDrought,
                 playfulnessDrought,
+                holdingPatternDrift,
                 Math.Max(0, adjustedQualityScore),
                 combinedCorrection);
         }
@@ -201,7 +215,8 @@ public sealed partial class MicaConversationQualityTracker
             response.WordCount,
             response.WordCount >= 8,
             response.HasExpressiveVocalization,
-            response.HasHumorBeat);
+            response.HasHumorBeat,
+            response.HoldingPatternMarkerCount > 0);
     }
 
     private static string GetOpeningKey(string text, Match vocalization)
@@ -262,5 +277,6 @@ public sealed partial class MicaConversationQualityTracker
         int WordCount,
         bool IsSubstantive,
         bool HasExpressiveVocalization,
-        bool HasHumorBeat);
+        bool HasHumorBeat,
+        bool HasHoldingPatternFiller);
 }
