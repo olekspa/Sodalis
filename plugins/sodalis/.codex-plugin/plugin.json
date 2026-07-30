@@ -1,6 +1,6 @@
 {
   "name": "sodalis",
-  "version": "0.1.0",
+  "version": "0.1.0+codex.20260730004019",
   "description": "Live, spoiler-aware Outer Wilds companion with per-profile continuity.",
   "author": {
     "name": "olekspa"
@@ -12,7 +12,11 @@
     "longDescription": "Sodalis connects Codex to a locally installed Outer Wilds telemetry companion, owned Voice, investigation-only vision, and isolated per-profile expedition memory.",
     "developerName": "olekspa",
     "category": "Games",
-    "capabilities": ["MCP", "Voice", "Local telemetry"],
+    "capabilities": [
+      "MCP",
+      "Voice",
+      "Local telemetry"
+    ],
     "defaultPrompt": "Start the expedition with Mica."
   },
   "mcpServers": "./.mcp.json"
