@@ -548,7 +548,7 @@ public sealed class PersonalityTests
     }
 
     [Fact]
-    public void UnnamedProfileGetsOneTimeMicaIntroductionAndNameQuestion()
+    public void UnnamedProfileGetsMicaIntroductionOnEveryStartAndNameQuestion()
     {
         var director = new MicaCharacterDirector();
 
@@ -556,11 +556,12 @@ public sealed class PersonalityTests
             startup: true,
             director.NextDirection());
 
-        Assert.Contains("one-time first-meeting introduction", unnamed);
+        Assert.Contains("every expedition start while it remains unnamed", unnamed);
         Assert.Contains("\"I'm Mica.\"", unnamed);
         Assert.Contains("Timber Hearth's model-ship builder", unnamed);
         Assert.Contains("Slate's apprentice", unnamed);
         Assert.Contains("Village crater", unnamed);
+        Assert.Contains("friendly joke or playful Hearthian-engineering beat", unnamed);
         Assert.Contains("what the traveler wants to be called", unnamed);
         Assert.Contains("next clear naming reply will be stored", unnamed);
         Assert.DoesNotContain("returning expedition", unnamed);
@@ -581,7 +582,7 @@ public sealed class PersonalityTests
         Assert.Contains("Do not ask for their name again", named);
         Assert.Contains("returning expedition", named);
         Assert.Contains("newest confirmed journal entry", named);
-        Assert.DoesNotContain("one-time first-meeting introduction", named);
+        Assert.DoesNotContain("every expedition start while it remains unnamed", named);
         Assert.DoesNotContain("\"I'm Mica.\"", named);
     }
 

@@ -416,6 +416,14 @@ public sealed class WebRtcTransportBridge : IAsyncDisposable
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            if (IsDisposed
+                || Disposing
+                || _webView.IsDisposed
+                || _webView.CoreWebView2 is null)
+            {
+                return;
+            }
+
             var message = JsonSerializer.Serialize(
                 new
                 {

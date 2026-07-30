@@ -137,6 +137,15 @@ public sealed class DistributionTests
         Assert.Contains(
             "UsesGroundedConversationTurns => false",
             service);
+        Assert.Contains(
+            "await _webRtc.SetOutputMutedAsync(false, _runCancellation.Token);",
+            service);
+        Assert.Contains(
+            "await bridge.SetOutputMutedAsync(false, cancellation.Token);",
+            service);
+        Assert.Contains(
+            "\"generation.startup-fallback\"",
+            service);
         Assert.DoesNotContain(
             "UsesGroundedConversationTurns => true",
             service);

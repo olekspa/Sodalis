@@ -7,7 +7,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>Sodalis</AssemblyName>
     <RootNamespace>Sodalis</RootNamespace>
-    <Version>0.1.0-beta.22</Version>
+    <Version>0.1.0-beta.23</Version>
   </PropertyGroup>
 
   <ItemGroup>

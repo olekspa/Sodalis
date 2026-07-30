@@ -348,6 +348,8 @@ Version `0.1.0-beta.21` attempted to repair beta.20 startup silence by omitting 
 
 Version `0.1.0-beta.22` removes Realtime function registration and its unused local formatter/dispatch path. Ordinary conversation continues to receive fresh telemetry at traveler speech onset and important game events; the newest injected state supersedes older live context. Regression coverage now requires the incompatible tool methods to remain absent.
 
+Version `0.1.0-beta.23` repairs the silent beta.22 launch observed in live playtesting. Realtime ordinary-conversation playback now starts unmuted and is silenced only while a higher-priority grounded introduction or investigation owns the floor. If the configured grounded model completes the one-time introduction without a response or times out, startup retries once on `gpt-5.6-sol`; a transient `serverOverloaded` failure can no longer discard the name question permanently. WebRTC microphone injection also exits safely when shutdown has already disposed its WebView, preventing the observed stop-time null-reference race.
+
 Version `0.1.0-beta.14` removes audible latency filler from both ordinary grounded conversation and investigation. Realtime now supplies microphone transcription and final speech transport only: each finalized utterance produces one direct grounded reply, while the exact word `investigate` produces one direct grounded visual reply. This removes the competing filler burst and filler-to-answer floor transition that caused short interjections, pauses, and clipped answer openings during live play.
 
 ## Known limitations

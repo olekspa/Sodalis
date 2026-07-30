@@ -735,8 +735,11 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     "vad.server-default",
                     Mode: "server_default",
                     Reason: "app-server-compatible"));
-            await _webRtc.SetOutputMutedAsync(true, _runCancellation.Token);
-            Interlocked.Exchange(ref _realtimeOutputMuted, 1);
+            // Realtime owns ordinary conversation in the current architecture.
+            // Start it audible; grounded introduction/investigation speech mutes
+            // it explicitly while the higher-priority lane owns the floor.
+            await _webRtc.SetOutputMutedAsync(false, _runCancellation.Token);
+            Interlocked.Exchange(ref _realtimeOutputMuted, 0);
 
             // Starting the app-server/WebRTC session can take foreground focus long
             // enough for borderless/fullscreen games to minimize. Restore the game
@@ -1208,41 +1211,71 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 },
             };
 
-            var response = await RunGroundedCodexTurnAsync(
-                client,
-                threadId,
-                input,
-                profile.Kind,
-                turnCancellation,
-                turnId =>
+            Action<string> onTurnStarted = turnId =>
+            {
+                if (automaticTurn is null)
                 {
-                    if (automaticTurn is null)
-                    {
-                        return;
-                    }
+                    return;
+                }
 
-                    var shouldInterrupt = false;
-                    lock (_stateGate)
+                var shouldInterrupt = false;
+                lock (_stateGate)
+                {
+                    if (ReferenceEquals(_automaticVisualTurn, automaticTurn))
                     {
-                        if (ReferenceEquals(_automaticVisualTurn, automaticTurn))
-                        {
-                            automaticTurn.TurnId = turnId;
-                            shouldInterrupt =
-                                automaticTurn.Cancellation.IsCancellationRequested;
-                        }
+                        automaticTurn.TurnId = turnId;
+                        shouldInterrupt =
+                            automaticTurn.Cancellation.IsCancellationRequested;
                     }
+                }
 
-                    if (shouldInterrupt)
-                    {
-                        _ = InterruptAutomaticVisualTurnAsync(
-                            client,
-                            threadId,
-                            turnId);
-                    }
-                },
-                model: profile.Model,
-                reasoningEffort: profile.ReasoningEffort,
-                timeout: profile.Deadline);
+                if (shouldInterrupt)
+                {
+                    _ = InterruptAutomaticVisualTurnAsync(
+                        client,
+                        threadId,
+                        turnId);
+                }
+            };
+            GroundedTurnResponse response;
+            try
+            {
+                response = await RunGroundedCodexTurnAsync(
+                    client,
+                    threadId,
+                    input,
+                    profile.Kind,
+                    turnCancellation,
+                    onTurnStarted,
+                    model: profile.Model,
+                    reasoningEffort: profile.ReasoningEffort,
+                    timeout: profile.Deadline);
+            }
+            catch (Exception exception) when (
+                startup
+                && profile.Model != IntelligenceModel
+                && exception is InvalidDataException or TimeoutException)
+            {
+                _log.Warning(
+                    $"Startup greeting generation failed on '{profile.Model}'; "
+                    + $"retrying on '{IntelligenceModel}': {exception.Message}");
+                _sessionTelemetry.RecordLifecycle(
+                    new OwnedVoiceLifecycleEvent(
+                        DateTimeOffset.UtcNow,
+                        "generation.startup-fallback",
+                        Mode: profile.Kind,
+                        Reason: $"{profile.Model}->{IntelligenceModel}"));
+                response = await RunGroundedCodexTurnAsync(
+                    client,
+                    threadId,
+                    input,
+                    profile.Kind,
+                    turnCancellation,
+                    onTurnStarted,
+                    model: IntelligenceModel,
+                    reasoningEffort: IntelligenceReasoningEffort,
+                    timeout: StartupRecapTurnTimeout);
+            }
             if (automaticTurn is not null)
             {
                 lock (_stateGate)
@@ -5675,8 +5708,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 cancellation.Token);
             await bridge.ApplyAnswerAsync(answer, cancellation.Token);
             await bridge.WaitForConnectionAsync(cancellation.Token);
-            await bridge.SetOutputMutedAsync(true, cancellation.Token);
-            Interlocked.Exchange(ref _realtimeOutputMuted, 1);
+            await bridge.SetOutputMutedAsync(false, cancellation.Token);
+            Interlocked.Exchange(ref _realtimeOutputMuted, 0);
             Interlocked.Exchange(ref _voiceOutputActive, 0);
             Interlocked.Exchange(
                 ref _conversationFillerHandoffPending,
