@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Sodalis.Configuration;
 
 namespace Sodalis.Tests;
@@ -73,6 +75,94 @@ public sealed class DistributionTests
         Assert.Contains(@"Programs\Sodalis\current", launcher);
         Assert.DoesNotContain(_root, marketplace);
         Assert.DoesNotContain(_root, launcher);
+    }
+
+    [Fact]
+    public void ReleaseAndPluginVersionsStaySynchronized()
+    {
+        var project = File.ReadAllText(
+            Path.Combine(_root, "src", "Sodalis", "Sodalis.csproj"));
+        var installer = File.ReadAllText(
+            Path.Combine(_root, "installer", "Sodalis.iss"));
+        using var manifest = JsonDocument.Parse(
+            File.ReadAllText(
+                Path.Combine(
+                    _root,
+                    "plugins",
+                    "sodalis",
+                    ".codex-plugin",
+                    "plugin.json")));
+
+        var projectVersion = Regex.Match(
+            project,
+            "<Version>([^<]+)</Version>").Groups[1].Value;
+        var installerVersion = Regex.Match(
+            installer,
+            "#define AppVersion \"([^\"]+)\"").Groups[1].Value;
+        var pluginVersion = manifest.RootElement
+            .GetProperty("version")
+            .GetString()!
+            .Split('+', 2)[0];
+
+        Assert.False(string.IsNullOrWhiteSpace(projectVersion));
+        Assert.Equal(projectVersion, installerVersion);
+        Assert.Equal(projectVersion, pluginVersion);
+    }
+
+    [Fact]
+    public void PublishedMcpProbeCannotFallThroughToTraySetupMode()
+    {
+        var probe = File.ReadAllText(
+            Path.Combine(_root, "scripts", "test-mcp-handshake.ps1"));
+        var build = File.ReadAllText(
+            Path.Combine(_root, "scripts", "build.ps1"));
+
+        Assert.Contains("$startInfo.Arguments = 'mcp'", probe);
+        Assert.DoesNotContain("ArgumentList.Add", probe);
+        Assert.Contains("CommandLine -notmatch", probe);
+        Assert.Contains("test-mcp-handshake.ps1", build);
+    }
+
+    [Fact]
+    public void ShippedVoiceRuntimeUsesRealtimeConversationAndIsolatedInvestigation()
+    {
+        var service = File.ReadAllText(
+            Path.Combine(
+                _root,
+                "src",
+                "Sodalis",
+                "Codex",
+                "SodalisOwnedVoiceService.cs"));
+
+        Assert.Contains(
+            "UsesGroundedConversationTurns => false",
+            service);
+        Assert.DoesNotContain(
+            "UsesGroundedConversationTurns => true",
+            service);
+        Assert.DoesNotContain(
+            "var fillerStarted",
+            service);
+        Assert.DoesNotContain(
+            "TryStartProvisionalInvestigationFillerAfterDebounceAsync",
+            service);
+        Assert.DoesNotContain(
+            "_ = MuteRealtimeOutputForVisualAsync(revision.UtteranceId);",
+            service);
+        Assert.Contains("GroundedSpeechTransportPrompt", service);
+        Assert.Contains("_groundedSpeechWebRtc", service);
+        Assert.Contains("OnGroundedSpeechOutputActivityChanged", service);
+        Assert.Contains(
+            "heartbeat.conversation-context-committed",
+            service);
+        Assert.Contains(
+            "RememberConversationTranscript(\n                    \"assistant-heartbeat\"",
+            service.Replace("\r\n", "\n", StringComparison.Ordinal));
+        Assert.Equal(
+            2,
+            Regex.Matches(service, @"TryStartConversationFiller\(").Count);
+        Assert.Contains("revision.UtteranceId);", service);
+        Assert.Contains("await SilenceRealtimeOutputAsync();", service);
     }
 
     [Fact]

@@ -30,7 +30,11 @@ internal sealed class StableLookTargetFilter
         {
             _candidateKey = key;
             _candidateSince = now;
-            return _stable;
+            // Once the gaze changes, the old target is no longer current
+            // evidence. Return no target while the replacement stabilizes
+            // instead of leaking the previous NPC or object into Voice.
+            _stable = null;
+            return null;
         }
 
         if ((now - _candidateSince) * 1000f >= stableMilliseconds)

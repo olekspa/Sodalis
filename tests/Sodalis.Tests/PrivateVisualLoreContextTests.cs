@@ -453,6 +453,45 @@ public sealed class PrivateVisualLoreContextTests
     }
 
     [Fact]
+    public void FirstExpeditionConversationUsesAnExplicitEmptyJournal()
+    {
+        var context = new PrivateVisualLoreContext(Corpus);
+        var progress = new ExpeditionProgress
+        {
+            GameProgress = new AuthoritativeGameProgress
+            {
+                LoopCount = 1,
+                FullTimeLoops = 0,
+                KnowsLaunchCodes = false,
+                ShipLogFacts =
+                [
+                    new GameProgressFact(
+                        "TH_VILLAGE_X1",
+                        "TH_VILLAGE",
+                        "The one and only Hearthian village.",
+                        false,
+                        0),
+                ],
+            },
+        };
+
+        var grounding = context.BuildTurnGroundingContext(
+            progress,
+            frameAttached: false,
+            journal: ExpeditionJournalBriefing.Empty);
+        var guidance = context.BuildRealtimeGuidanceContext(
+            progress,
+            ExpeditionJournalBriefing.Empty,
+            "Who is this person?");
+
+        Assert.Contains("FIRST-EXPEDITION HARD LOCK", grounding);
+        Assert.Contains("FIRST-EXPEDITION HARD LOCK", guidance);
+        Assert.Contains("The one and only Hearthian village", grounding);
+        Assert.Contains("No additional confirmed journal entries", grounding);
+        Assert.DoesNotContain("hidden route that must never", guidance);
+    }
+
+    [Fact]
     public void ContaminatedUnrevealedFactsNeverEnterDisclosureContext()
     {
         var context = new PrivateVisualLoreContext(Corpus);

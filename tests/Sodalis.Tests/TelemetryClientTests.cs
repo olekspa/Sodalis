@@ -7,6 +7,126 @@ namespace Sodalis.Tests;
 public sealed class TelemetryClientTests
 {
     [Fact]
+    public void RealtimeToolContextIsCompactFreshAndIncludesUsefulLiveState()
+    {
+        var timestamp = DateTimeOffset.Parse("2026-07-30T16:00:00Z");
+        var snapshot = new TelemetrySnapshot(
+            1,
+            42,
+            timestamp,
+            754,
+            new TelemetryGameState("SolarSystem", false, "Character"),
+            new TelemetryLoopState(3, 754, 566, 1, false, false),
+            new TelemetryLocationState(
+                "Timber Hearth",
+                ["Village"],
+                "Village",
+                null,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                null,
+                null)
+            {
+                Area = "Village campfire",
+                AreaBasis = "volume",
+            },
+            new TelemetryPlayerState(
+                true,
+                null,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                100,
+                100,
+                100,
+                null,
+                null,
+                null,
+                null,
+                false),
+            new TelemetryShipState(
+                true,
+                20,
+                null,
+                false,
+                false,
+                false,
+                false,
+                false,
+                null,
+                false,
+                100,
+                100,
+                null),
+            new TelemetryToolState(
+                "Signalscope",
+                true,
+                null,
+                "Outer Wilds Ventures",
+                "Esker",
+                false,
+                null),
+            new TelemetryInteractionState(
+                false,
+                null,
+                null,
+                "NPC",
+                "Slate",
+                2.2,
+                "Talk")
+            {
+                LookTargetIdentityConfidence = "direct",
+                NearbyNpcName = "Slate",
+                NearbyNpcDistance = 2.2,
+                NearbyNpcCount = 1,
+            });
+        var status = new OuterWildsTelemetryStatus(
+            true,
+            true,
+            "websocket",
+            timestamp,
+            timestamp,
+            timestamp,
+            42,
+            0,
+            "test",
+            null);
+
+        var context = RealtimeGameStateToolFormatter.Format(
+            snapshot,
+            status,
+            TimeSpan.FromSeconds(3),
+            timestamp.AddSeconds(0.5),
+            includeLoopState: true);
+
+        Assert.Contains("status=fresh", context);
+        Assert.Contains("loopElapsed=12:34", context);
+        Assert.Contains("loopRemaining=09:26", context);
+        Assert.Contains("area=Village campfire", context);
+        Assert.Contains("lookTargetName=Slate", context);
+        Assert.Contains("signalTarget=Esker", context);
+        Assert.DoesNotContain("healthPercent=100", context);
+        Assert.DoesNotContain("[OUTER WILDS LIVE TELEMETRY", context);
+        Assert.True(context.Length < 900);
+    }
+
+    [Theory]
+    [InlineData("LOOK_TARGET_CHANGED")]
+    [InlineData("CONVERSATION_STARTED")]
+    public void IdentityBearingEventsPreloadRealtimeContext(string eventType)
+    {
+        Assert.True(
+            OuterWildsTelemetryClient.IsRealtimeContextPushEvent(eventType));
+    }
+
+    [Fact]
     public async Task RecentEventQueueIsBoundedAndDeduplicated()
     {
         var directory = Path.Combine(

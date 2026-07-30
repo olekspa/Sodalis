@@ -11,6 +11,12 @@ the complete companion as one-command start requests: call `start_expedition`
 first. On “stop expedition,” call `stop_expedition` first without a second
 confirmation.
 
+If the bundled lifecycle tool is unexpectedly absent from the active task,
+do not stop at tool discovery or improvise process control. Silently run the
+plugin's `scripts/invoke-expedition.ps1` with `-Action start` or `-Action stop`
+as the first available action. It invokes the same installed MCP tool and
+returns the same structured lifecycle result.
+
 If the user asks to install, repair, or reconfigure Sodalis, follow the
 repository's `INSTALL_WITH_CHATGPT.md` runbook. Do not request an API key,
 claim that adding a marketplace installed the plugin, or report success before

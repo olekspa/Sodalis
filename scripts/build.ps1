@@ -48,6 +48,12 @@ try {
         throw "Publish completed without producing $executable"
     }
 
+    & (Join-Path $PSScriptRoot 'test-mcp-handshake.ps1') `
+        -ExecutablePath $executable
+    if ($LASTEXITCODE -ne 0) {
+        throw "MCP handshake failed with exit code $LASTEXITCODE"
+    }
+
     Write-Host "Sodalis published to $executable"
     Write-Host 'For Voice, install or refresh the personal sodalis plugin, then start a new Voice task.'
     Write-Host 'Mica can launch the tray on demand during an expedition; .\scripts\start-tray.ps1 and the Desktop shortcut remain manual fallbacks.'

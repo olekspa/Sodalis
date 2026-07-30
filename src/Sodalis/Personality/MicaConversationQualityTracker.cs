@@ -97,7 +97,7 @@ public sealed partial class MicaConversationQualityTracker
                         StringComparison.Ordinal)
                     ? "Retire “hmm” completely for at least the next six turns. Begin directly "
                         + "as an automatic opening. A thoughtful hmm remains allowed later for "
-                        + "real uncertainty; otherwise choose a different laugh, gasp, "
+                        + "real uncertainty; otherwise choose a different tiny laugh, realization sound, "
                         + "interruption, or scene-specific reaction."
                     : $"The vocalization “{fingerprint.VocalizationKey}” repeated too often in "
                         + "recent turns. Choose a genuinely different sound or begin directly with "

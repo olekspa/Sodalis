@@ -139,7 +139,7 @@ public sealed class ModTelemetryLogicTests
         Assert.Null(filter.Observe(first, 0f, 350));
         Assert.Null(filter.Observe(first, 0.34f, 350));
         Assert.Same(first, filter.Observe(first, 0.36f, 350));
-        Assert.Same(first, filter.Observe(second, 0.50f, 350));
+        Assert.Null(filter.Observe(second, 0.50f, 350));
         Assert.Same(second, filter.Observe(second, 0.86f, 350));
     }
 

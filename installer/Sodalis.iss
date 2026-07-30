@@ -1,6 +1,6 @@
 #define AppName "Sodalis"
 #ifndef AppVersion
-  #define AppVersion "0.1.0-beta.4"
+  #define AppVersion "0.1.0-beta.20"
 #endif
 #ifndef SourceRoot
   #define SourceRoot ".."
@@ -12,7 +12,8 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=olekspa
 AppPublisherURL=https://github.com/olekspa/Sodalis
-DefaultDirName={localappdata}\Programs\Sodalis\{#AppVersion}
+DefaultDirName={localappdata}\Programs\Sodalis\current
+UsePreviousAppDir=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -33,7 +34,6 @@ Name: "{localappdata}\Programs\Sodalis\current"
 
 [Files]
 Source: "{#SourceRoot}\artifacts\sodalis\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#SourceRoot}\artifacts\sodalis\*"; DestDir: "{localappdata}\Programs\Sodalis\current"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceRoot}\outer-wilds-telemetry\artifacts\package\*"; DestDir: "{userappdata}\OuterWildsModManager\OWML\Mods\Sodalis.OuterWildsTelemetry"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceRoot}\outer-wilds-telemetry\default-config.json"; DestDir: "{userappdata}\OuterWildsModManager\OWML\Mods\Sodalis.OuterWildsTelemetry"; DestName: "config.json"; Flags: onlyifdoesntexist
 Source: "{#SourceRoot}\LICENSE"; DestDir: "{app}"
@@ -50,8 +50,10 @@ Filename: "codex"; Parameters: "plugin marketplace add olekspa/Sodalis"; Tasks: 
 Filename: "codex://plugins/marketplaces/sodalis/plugins/sodalis"; Tasks: codexplugin; Flags: shellexec nowait
 
 [UninstallDelete]
-Type: filesandordirs; Name: "{localappdata}\Programs\Sodalis\{#AppVersion}"
 Type: filesandordirs; Name: "{localappdata}\Programs\Sodalis\current"
+
+[InstallDelete]
+Type: filesandordirs; Name: "{localappdata}\Programs\Sodalis\0.1.0-beta.*"
 
 [Code]
 function InitializeUninstall(): Boolean;

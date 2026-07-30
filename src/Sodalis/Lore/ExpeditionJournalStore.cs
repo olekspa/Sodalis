@@ -17,7 +17,10 @@ public sealed record ExpeditionJournalEntry(
 public sealed record ExpeditionJournalBriefing(
     int TotalEntries,
     IReadOnlyList<ExpeditionJournalEntry> RecentEntries,
-    IReadOnlyList<ExpeditionJournalEntry> OpenThreads);
+    IReadOnlyList<ExpeditionJournalEntry> OpenThreads)
+{
+    public static ExpeditionJournalBriefing Empty { get; } = new(0, [], []);
+}
 
 public sealed class ExpeditionJournalStore
 {
@@ -138,7 +141,7 @@ public sealed class ExpeditionJournalStore
             var path = _paths.JournalReadFile;
             if (!File.Exists(path))
             {
-                return new ExpeditionJournalBriefing(0, [], []);
+                return ExpeditionJournalBriefing.Empty;
             }
 
             var totalEntries = 0;

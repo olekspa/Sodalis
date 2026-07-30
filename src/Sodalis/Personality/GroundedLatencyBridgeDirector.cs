@@ -18,11 +18,11 @@ public sealed class GroundedLatencyBridgeDirector
         "Oh—full attention.",
         "Wait—hah, proper thought.",
         "Ah… properly curious.",
-        "Ooh—self-control gone.",
+        "Oh—self-control gone.",
         "Heh… curiosity wins.",
         "Oh, stars…",
         "Mm—carefully now.",
-        "Pff—dignity optional.",
+        "Huh—dignity optional.",
     ];
 
     private static readonly string[] InvestigationIntentions =
@@ -40,7 +40,7 @@ public sealed class GroundedLatencyBridgeDirector
     private static readonly string[] VisualReactions =
     [
         "Oh? Wait—this has exactly the shape of trouble I adore.",
-        "Ooh… yes. Something strange just volunteered as field data.",
+        "Oh… yes. Something strange just volunteered as field data.",
         "Hah! All right, universe—what are you trying to tell us?",
         "Wow… okay, now I’m delightfully and completely invested.",
         "Heh—there’s that expedition tone. You’ve found something peculiar.",
@@ -52,10 +52,10 @@ public sealed class GroundedLatencyBridgeDirector
     private static readonly string[][] InvestigationFillerStages =
     [
         [
-            "Mm-mm, mm-mmâ€¦ oh, this has my full attention.",
-            "Doo-doo, mmâ€¦ now you have me completely curious.",
-            "Hm-hm-hmmmâ€¦ all right, curiosity has the controls.",
-            "Mmm, ba-da-dumâ€¦ there goes my scientific self-control.",
+            "Heh, oh, this has my full attention.",
+            "Ah, now you have me completely curious.",
+            "Hmm, all right, curiosity has the controls.",
+            "Mm-hmm, there goes my scientific self-control.",
             "Oh, this has my full attention.",
             "Now you have me completely curious.",
             "All right, curiosity has the controls.",
@@ -89,14 +89,102 @@ public sealed class GroundedLatencyBridgeDirector
 
     private static readonly string[] ConversationFillers =
     [
-        "Mm-mm, mm-mmâ€¦",
-        "Doo-doo, mmâ€¦",
-        "Hm-hm-hmmmâ€¦",
-        "Mmm, ba-da-dumâ€¦",
-        "Hehâ€¦ one good thought.",
-        "Oohâ€”wait.",
-        "Pffâ€¦ okay, brain, behave.",
-        "Mmâ€¦ nearly.",
+        "Um, let me think.",
+        "Hold on, one thought.",
+        "Okay, let me think.",
+        "Uh, one thought.",
+        "Hmm, let’s see.",
+        "Mm, let me think.",
+        "Heh, one thought.",
+        "Huh, let’s think.",
+        "Right, one good thought.",
+        "Okay, give me one thought.",
+        "Ah, let me turn that over.",
+        "Mm-hmm, one moment.",
+        "Uh-huh, let me think.",
+        "Oh, that needs one thought.",
+        "All right, thinking.",
+        "Hm, let’s untangle that.",
+    ];
+
+    private static readonly string[] PlayfulConversationFillers =
+    [
+        "Heh, okay, you’ve got me.",
+        "Hah, one good thought.",
+        "Oh, that’s a fun one.",
+        "Heh, my brain likes this.",
+        "Hah, okay, let’s think.",
+        "Oh, you little troublemaker.",
+        "Heh, scientific dignity can wait.",
+        "Hah, curiosity wins again.",
+        "Okay, okay, one clever thought.",
+        "Heh, let me enjoy this.",
+        "Oh, now that’s delightful.",
+        "Hah, give me one thought.",
+        "Mm-hmm, mischief acknowledged.",
+        "Heh, I’m properly invested.",
+        "Oh, this one has teeth.",
+        "Hah, excellent little problem.",
+    ];
+
+    private static readonly string[] WonderConversationFillers =
+    [
+        "Oh, stars above.",
+        "Wow, hold that thought.",
+        "Ah, that has me curious.",
+        "Oh, let me take that in.",
+        "Wow, one careful thought.",
+        "Ah, there’s something lovely there.",
+        "Oh, that’s wonderfully strange.",
+        "Mm, I want one good thought.",
+        "Wow, okay, full attention.",
+        "Ah, curiosity has me.",
+        "Oh, now I’m fascinated.",
+        "Wow, give me one moment.",
+        "Mm-hmm, that’s got me.",
+        "Oh, I adore this question.",
+        "Ah, one bright little thought.",
+        "Wow, let’s hold onto that.",
+    ];
+
+    private static readonly string[] UneasyConversationFillers =
+    [
+        "Uh, okay, carefully.",
+        "Oof, one careful thought.",
+        "Oh, stars, let me think.",
+        "Mm, easy now.",
+        "Uh-huh, carefully.",
+        "Oof, that needs care.",
+        "Okay, one steady thought.",
+        "Ah, let’s be precise.",
+        "Oh, that has me nervous.",
+        "Mm, one cautious thought.",
+        "Uh, let’s not rush that.",
+        "Oof, okay, full attention.",
+        "Right, carefully now.",
+        "Oh, one steady thought.",
+        "Mm-hmm, I’m with you.",
+        "Ah, gently, gently.",
+    ];
+
+    private static readonly string[] TenderConversationFillers =
+    [
+        "Oh, give me one gentle thought.",
+        "Mm, okay, gently.",
+        "Ah, let me sit with that.",
+        "Oh, that landed softly.",
+        "Mm-hmm, I hear you.",
+        "Ah, one careful thought.",
+        "Oh, let me hold that gently.",
+        "Mm, that deserves some care.",
+        "Okay, I’m here.",
+        "Ah, give me one moment.",
+        "Oh, that’s a tender one.",
+        "Mm-hmm, gently now.",
+        "Ah, I want to answer well.",
+        "Oh, one honest thought.",
+        "Mm, let’s take that slowly.",
+        "Okay, one soft thought.",
     ];
 
     private static readonly TimeSpan[] InvestigationFillerDelays =
@@ -151,15 +239,84 @@ public sealed class GroundedLatencyBridgeDirector
         return beats;
     }
 
-    public InvestigationFillerBeat NextConversationFillerBeat()
+    public InvestigationFillerBeat NextConversationFillerBeat(
+        string? travelerTranscript = null)
     {
         var sequence = Interlocked.Increment(ref _sequence) - 1;
-        var text = ConversationFillers[sequence % ConversationFillers.Length];
+        var palette = SelectConversationFillerPalette(travelerTranscript);
+        var text = palette[sequence % palette.Length];
         return new InvestigationFillerBeat(
-            TimeSpan.FromMilliseconds(850),
+            TimeSpan.FromMilliseconds(100),
             text,
             OpeningKey(text));
     }
+
+    private static string[] SelectConversationFillerPalette(
+        string? travelerTranscript)
+    {
+        var transcript = travelerTranscript ?? "";
+        if (ContainsAny(
+                transcript,
+                "sad",
+                "sorry",
+                "miss",
+                "lonely",
+                "hurt",
+                "upset",
+                "cry"))
+        {
+            return TenderConversationFillers;
+        }
+
+        if (ContainsAny(
+                transcript,
+                "afraid",
+                "scared",
+                "creepy",
+                "danger",
+                "dangerous",
+                "terrifying",
+                "nervous",
+                "worried"))
+        {
+            return UneasyConversationFillers;
+        }
+
+        if (ContainsAny(
+                transcript,
+                "wow",
+                "amazing",
+                "beautiful",
+                "incredible",
+                "wonder",
+                "strange",
+                "discovered",
+                "discovery"))
+        {
+            return WonderConversationFillers;
+        }
+
+        if (ContainsAny(
+                transcript,
+                "funny",
+                "joke",
+                "worked",
+                "win",
+                "awesome"))
+        {
+            return PlayfulConversationFillers;
+        }
+
+        return ConversationFillers;
+    }
+
+    private static bool ContainsAny(
+        string transcript,
+        params string[] candidates) =>
+        candidates.Any(
+            candidate => transcript.Contains(
+                candidate,
+                StringComparison.OrdinalIgnoreCase));
 
     private static string OpeningKey(string text)
     {

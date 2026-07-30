@@ -31,6 +31,7 @@ public sealed class OuterWildsTelemetryClient : IAsyncDisposable
             "PLAYER_EXITED_SHIP",
             "ITEM_INSERTED",
             "ITEM_REMOVED",
+            "LOOK_TARGET_CHANGED",
             "CONVERSATION_STARTED",
             "CONVERSATION_ENDED",
             "PLAYER_DIED",
@@ -73,6 +74,9 @@ public sealed class OuterWildsTelemetryClient : IAsyncDisposable
     public event EventHandler<TelemetryEvent>? ImportantEventReceived;
 
     public event EventHandler<TelemetryPlayerProgress>? ProgressReceived;
+
+    public static bool IsRealtimeContextPushEvent(string eventType) =>
+        ContextPushEvents.Contains(eventType);
 
     public void Start()
     {
@@ -154,6 +158,16 @@ public sealed class OuterWildsTelemetryClient : IAsyncDisposable
             now ?? DateTimeOffset.UtcNow,
             includeIdentityEvidence: includeIdentityEvidence,
             includeLoopState: includeLoopState);
+
+    public string BuildRealtimeToolContext(
+        DateTimeOffset? now = null,
+        bool includeLoopState = true) =>
+        RealtimeGameStateToolFormatter.Format(
+            GetCurrentGameState(),
+            GetTelemetryStatus(),
+            TimeSpan.FromSeconds(_settings.TelemetryStaleAfterSeconds),
+            now ?? DateTimeOffset.UtcNow,
+            includeLoopState);
 
     public string BuildContextForEvidence(
         DateTimeOffset evidenceTimestamp,
@@ -378,7 +392,7 @@ public sealed class OuterWildsTelemetryClient : IAsyncDisposable
                             }
                         }
 
-                        if (ContextPushEvents.Contains(message.Event.Type))
+                        if (IsRealtimeContextPushEvent(message.Event.Type))
                         {
                             important = message.Event;
                         }

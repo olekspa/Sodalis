@@ -349,6 +349,9 @@ public sealed class PrivateVisualLoreContext
             || string.IsNullOrWhiteSpace(locationQuery)
             ? null
             : $"{retrievalScope}:{locationQuery.Trim()}";
+        const int maximumRealtimeReferences = 4;
+        const int maximumLocationReferences = 2;
+        const int maximumRealtimeExcerptCharacters = 650;
         var locationReferences = locationCacheKey is null
             ? []
             : _locationReferenceCache.GetOrAdd(
@@ -357,7 +360,7 @@ public sealed class PrivateVisualLoreContext
                         locationQuery!.Trim(),
                         HintLevel.Observation,
                         progress,
-                        maximumResults: 4,
+                        maximumResults: maximumLocationReferences,
                         detail: LoreDetail.Deep,
                         scope: retrievalScope)
                     .ToArray());
@@ -370,16 +373,20 @@ public sealed class PrivateVisualLoreContext
                     query,
                     HintLevel.Observation,
                     progress,
-                    maximumResults: 5,
+                    maximumResults: maximumRealtimeReferences,
                     detail: LoreDetail.Rich,
                     scope: retrievalScope)
                 .Where(result => !locationHeadings.Contains(result.Heading))
-                .Take(Math.Max(0, 5 - locationReferences.Length));
+                .Take(Math.Max(
+                    0,
+                    maximumRealtimeReferences - locationReferences.Length));
         var references = locationReferences
             .Concat(contextualReferences)
             .Select(
                 static result =>
-                    $"- {result.Heading}: {Compact(result.Excerpt, 900)}")
+                    $"- {result.Heading}: {Compact(
+                        result.Excerpt,
+                        maximumRealtimeExcerptCharacters)}")
             .ToArray();
         var openThreads = freshOpenThreads
             .Select(FormatJournalEntry)

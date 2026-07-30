@@ -58,7 +58,44 @@ public sealed class GameWindowLocator
             },
             0);
 
-        return SelectBestCandidate(candidates, _settings);
+        return SelectBestCandidate(candidates, _settings)
+            ?? FindFromConfiguredProcesses();
+    }
+
+    private GameWindow? FindFromConfiguredProcesses()
+    {
+        foreach (var configured in _settings.GameProcessNames)
+        {
+            var processName = Path.GetFileNameWithoutExtension(configured);
+            foreach (var process in Process.GetProcessesByName(processName))
+            {
+                using (process)
+                {
+                    try
+                    {
+                        var handle = process.MainWindowHandle;
+                        if (handle == 0 || process.HasExited)
+                        {
+                            continue;
+                        }
+
+                        return new GameWindow(
+                            handle,
+                            (uint)process.Id,
+                            process.ProcessName,
+                            process.MainWindowTitle,
+                            IsIconic(handle),
+                            IsWindowVisible(handle));
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // The process exited while the fallback was inspecting it.
+                    }
+                }
+            }
+        }
+
+        return null;
     }
 
     public static GameWindow? SelectBestCandidate(

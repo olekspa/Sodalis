@@ -173,7 +173,7 @@ public sealed class PersonalityTests
     }
 
     [Fact]
-    public void ConversationFillersIncludeDelayedHummingAndCuteVocalBeats()
+    public void ConversationFillersUseOnlySupportedThinkingAndTinyLaughBeats()
     {
         var director = new GroundedLatencyBridgeDirector();
         var beats = Enumerable.Range(0, 8)
@@ -183,7 +183,7 @@ public sealed class PersonalityTests
         Assert.All(
             beats,
             beat => Assert.Equal(
-                TimeSpan.FromMilliseconds(850),
+                TimeSpan.FromMilliseconds(100),
                 beat.DelayBefore));
         Assert.Contains(
             beats,
@@ -191,6 +191,54 @@ public sealed class PersonalityTests
         Assert.Contains(
             beats,
             beat => beat.Text.Contains("heh", StringComparison.OrdinalIgnoreCase));
+        Assert.All(
+            beats,
+            beat =>
+            {
+                Assert.DoesNotContain(
+                    "doo",
+                    beat.Text,
+                    StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(
+                    "ba-da",
+                    beat.Text,
+                    StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(
+                    "hm-hm",
+                    beat.Text,
+                    StringComparison.OrdinalIgnoreCase);
+            });
+    }
+
+    [Theory]
+    [InlineData("That was an awesome joke", "delightful")]
+    [InlineData("Wow, this is beautiful", "fascinated")]
+    [InlineData("This place is creepy", "rush")]
+    [InlineData("I feel lonely and sad", "tender")]
+    public void ConversationFillersMatchTravelerEmotionalTexture(
+        string transcript,
+        string expectedWord)
+    {
+        var director = new GroundedLatencyBridgeDirector(startingSequence: 10);
+
+        var beat = director.NextConversationFillerBeat(transcript);
+
+        Assert.Contains(
+            expectedWord,
+            beat.Text,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ConversationFillersHaveSubstantialNeutralVariety()
+    {
+        var director = new GroundedLatencyBridgeDirector();
+        var distinct = Enumerable.Range(0, 16)
+            .Select(_ => director.NextConversationFillerBeat().Text)
+            .Distinct(StringComparer.Ordinal)
+            .Count();
+
+        Assert.Equal(16, distinct);
     }
 
     [Theory]
@@ -223,7 +271,7 @@ public sealed class PersonalityTests
         var director = new MicaCharacterDirector();
 
         Assert.Contains(
-            "owning runtime will capture",
+            "Realtime owns ordinary traveler",
             director.CodexDeveloperInstructions,
             StringComparison.OrdinalIgnoreCase);
     }
@@ -236,19 +284,25 @@ public sealed class PersonalityTests
         var prompt = director.SessionPrompt;
 
         Assert.Contains("# Role and objective", prompt);
-        Assert.Contains("# Realtime transport boundary", prompt);
-        Assert.Contains("produce zero words, zero audio", prompt);
+        Assert.Contains("# Realtime conversation ownership", prompt);
+        Assert.Contains(
+            "owns every ordinary traveler conversation turn",
+            prompt);
+        Assert.Contains("captured microphone speech directly", prompt);
         Assert.Contains("# Personality and tone", prompt);
         Assert.Contains("# Preambles and tools", prompt);
         Assert.Contains("# Long-session character lock", prompt);
         Assert.Contains("one to three", prompt);
-        Assert.Contains("15 to 45", prompt);
-        Assert.Contains("10 to 15", prompt);
+        Assert.Contains("12 to 40", prompt);
+        Assert.Contains("5 to 18", prompt);
         Assert.Contains("four to seven", prompt);
         Assert.Contains("Do not flirt unless", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Avoid stock bonding phrases", prompt);
-        Assert.Contains("“Hmm” is welcome for genuine thought", prompt);
-        Assert.Contains("most turns do not need a conspicuous vocal flourish", prompt);
+        Assert.Contains("natural-language control of audio behavior", prompt);
+        Assert.Contains("guidance rather than guarantees", prompt);
+        Assert.Contains("playtest-validated lexical palette", prompt);
+        Assert.Contains("Hidden directions such as “small laugh”", prompt);
+        Assert.Contains("Do not request humming", prompt);
         Assert.Contains("interested in the traveler", director.CodexDeveloperInstructions);
         Assert.Contains("Fresh telemetry is authoritative", prompt);
         Assert.Contains("MICA LOOP AWARENESS", prompt);
@@ -262,13 +316,19 @@ public sealed class PersonalityTests
         Assert.Contains(
             "location and private recognition do not prove completion",
             director.CodexDeveloperInstructions);
-        Assert.Contains("live conversational voice", prompt, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("directly and immediately", prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "live conversational voice",
+            prompt,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "captured microphone speech directly",
+            prompt);
+        Assert.Contains("brief silent response buffer", prompt);
+        Assert.Contains("never audible waiting", prompt);
         Assert.Contains("laugh when it is genuinely funny", prompt);
-        Assert.Contains("stable look-target name", prompt);
-        Assert.Contains("remain completely silent", prompt, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("No other word or phrase activates image capture", prompt);
-        Assert.Contains("Only when the traveler uses the exact word", prompt);
+        Assert.Contains("Speak that supplied response exactly once", prompt);
+        Assert.Contains("No synonym or other", prompt);
+        Assert.Contains("exact standalone word “investigate”", prompt);
         Assert.Contains("Lore, humor, vocalizations, and expletives are tools, not quotas", director.CodexDeveloperInstructions);
         Assert.Contains("Never say checking", prompt);
         Assert.Contains("Never say ID", director.CodexDeveloperInstructions);
@@ -286,7 +346,7 @@ public sealed class PersonalityTests
             "Do not turn uncertainty, a nearby NPC, or a conversational pause",
             director.CodexDeveloperInstructions);
         Assert.Contains(
-            "never initiate a complaint about an unclear identity",
+            "HARD BOUNDARY",
             director.BuildTelemetryTurnPrompt(
                 false,
                 director.NextDirection()));
@@ -316,6 +376,17 @@ public sealed class PersonalityTests
             .ToArray();
 
         Assert.Equal(10, directions.Select(item => item.VocalColor).Distinct().Count());
+        Assert.All(
+            directions,
+            direction => Assert.StartsWith(
+                "delivery direction:",
+                direction.VocalColor,
+                StringComparison.Ordinal));
+        Assert.Contains(
+            directions,
+            direction => direction.VocalColor.Contains(
+                "small laugh",
+                StringComparison.Ordinal));
         Assert.Equal(10, directions.Select(item => item.HumorTarget).Distinct().Count());
         Assert.Equal(10, directions.Select(item => item.EmotionalRegister).Distinct().Count());
         Assert.True(directions.Select(item => item.CadenceBeat).Distinct().Count() >= 8);
@@ -364,19 +435,26 @@ public sealed class PersonalityTests
         var director = new MicaCharacterDirector();
 
         Assert.Contains(
-            "Answer ordinary greetings, banter, lore discussion, route planning",
+            "Answer ordinary greetings",
             director.SessionPrompt);
         Assert.Contains(
-            "“look at this,” “check this out,” “what is this,”",
+            "\"look at this,\" \"check this out,\" \"what is this,\"",
             director.SessionPrompt);
         Assert.DoesNotContain(
             "For every completed traveler utterance, remain completely silent",
             director.SessionPrompt);
         Assert.Contains(
-            "Only when the traveler uses the exact word “investigate”",
+            "live conversational voice",
+            director.SessionPrompt,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "owns every ordinary traveler conversation turn",
             director.SessionPrompt);
         Assert.Contains(
-            "No other word or phrase activates image capture",
+            "uses the exact standalone word “investigate”",
+            director.SessionPrompt);
+        Assert.Contains(
+            "No synonym or other",
             director.SessionPrompt);
         Assert.Contains(
             "Fresh telemetry is authoritative",
@@ -385,22 +463,24 @@ public sealed class PersonalityTests
             "Brief jumps, routine walking",
             director.SessionPrompt);
         Assert.Contains("Being in water is not danger by itself", director.SessionPrompt);
-        Assert.Contains("ordinary water entry", director.CodexDeveloperInstructions);
+        Assert.Contains(
+            "fresh objective state at speech onset",
+            director.CodexDeveloperInstructions);
         Assert.Contains("Never give unsolicited throttle", director.SessionPrompt);
         Assert.Contains(
-            "Cockpit entry and exit are intentionally unavailable",
+            "silent for routine or unchanged state",
             director.CodexDeveloperInstructions);
         Assert.Contains(
-            "autopilot has a named destination",
-            director.CodexDeveloperInstructions);
-        Assert.Contains(
-            "Do not volunteer throttle, steering, stabilization, or landing instructions",
+            "HARD BOUNDARY",
             director.BuildTelemetryTurnPrompt(
                 startup: false,
                 director.NextDirection()));
         Assert.Contains(
-            "must not trigger speech",
-            director.CodexDeveloperInstructions);
+            "get_current_game_state",
+            director.SessionPrompt);
+        Assert.Contains(
+            "newest result supersedes every older",
+            director.SessionPrompt);
     }
 
     [Fact]
@@ -616,18 +696,19 @@ public sealed class PersonalityTests
             startup: false,
             director.NextDirection());
 
-        Assert.Contains("Fresh objective game-state telemetry", prompt);
+        Assert.Contains("A quiet moment opened on expedition radio", prompt);
         Assert.Contains("No screenshot", prompt);
-        Assert.Contains("Never turn telemetry into claims about appearance", prompt);
+        Assert.Contains("Never claim appearance", prompt);
         Assert.Contains("[SILENT]", prompt);
-        Assert.Contains("quiet stretch", prompt);
-        Assert.Contains("Excitement, delighted curiosity", prompt);
-        Assert.Contains("scene-specific joke", prompt);
+        Assert.Contains("delighted curiosity", prompt);
+        Assert.Contains("scene-safe Hearthian engineering joke", prompt);
         Assert.Contains(
-            "look-target change, registry-backed object name, NPC identity",
+            "meaningful location or area change",
             prompt);
+        Assert.Contains("ship damage", prompt);
+        Assert.Contains("specific conversational question", prompt);
         Assert.Contains(
-            "Return [SILENT] rather than naming each object",
+            "Traveler-invoked grounded conversation owns deeper reasoning",
             prompt);
         Assert.DoesNotContain("newly attached game frame", prompt);
         Assert.DoesNotContain("suit-camera view changed", prompt);

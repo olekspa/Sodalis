@@ -77,8 +77,10 @@ public sealed class ExpeditionRuntimeCoordinator
             _log.Info(
                 "Expedition startup: Outer Wilds is ready; resolving telemetry "
                 + "and the active player profile before owned Voice starts.");
-            var telemetry = await WaitForTelemetryAsync(startupToken);
-            await _profileProgress.EnsureSynchronizedAsync(startupToken);
+            var telemetryTask = WaitForTelemetryAsync(startupToken);
+            var profileTask = _profileProgress.EnsureSynchronizedAsync(startupToken);
+            await Task.WhenAll(telemetryTask, profileTask);
+            var telemetry = await telemetryTask;
             var priorVoice = _ownedVoice.GetStatus();
             // The coordinator already proved that the game window is ready.
             // Repeating the full game startup wait here can strand the command

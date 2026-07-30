@@ -39,11 +39,11 @@ public sealed record GroundedTurnProfile(
                 settings.OwnedVoiceHeartbeatReasoningEffort,
                 VisualImageDetailSelector.ForAutomaticTurn(),
                 true,
-                6,
-                6,
+                16,
+                10,
                 TimeSpan.FromSeconds(settings.OwnedVoiceHeartbeatDeadlineSeconds),
-                25,
-                55),
+                8,
+                26),
             GroundedTurnMode.Conversation => new(
                 mode,
                 "traveler conversation",
@@ -55,7 +55,7 @@ public sealed record GroundedTurnProfile(
                 0,
                 TimeSpan.FromSeconds(settings.OwnedVoiceLookDeadlineSeconds),
                 8,
-                55),
+                45),
             GroundedTurnMode.Look => new(
                 mode,
                 "legacy traveler visual",
@@ -267,4 +267,70 @@ public static class VisualRecoveryMessagePolicy
                 "I missed that visual turn, but I'm still right here. "
                 + "Show me again and we'll pick it back up.",
         };
+}
+
+public static class GroundedConversationRecoveryMessagePolicy
+{
+    public static string Build(Exception exception) =>
+        exception is TimeoutException
+            ? "Your words reached me, but my answer got tangled. Say that once more?"
+            : "Oh—my radio stumbled on that sentence. Say it once more?";
+}
+
+public static class RealtimeOutputRestorePolicy
+{
+    public static bool ShouldSkip(
+        bool usesGroundedConversationTurns,
+        bool pendingSpeechRequestsEmpty,
+        bool latencyBridgeInProgress) =>
+        usesGroundedConversationTurns
+        && pendingSpeechRequestsEmpty
+        && !latencyBridgeInProgress;
+}
+
+public static class GroundedFillerHandoffPolicy
+{
+    public static TimeSpan OutputIdleTimeout => TimeSpan.FromSeconds(8);
+
+    public static TimeSpan RequiredQuiet => TimeSpan.FromMilliseconds(1600);
+
+    public static bool ShouldRetainFloor(
+        VoiceFloorOwner owner,
+        bool conversationFillerHandoffPending) =>
+        owner == VoiceFloorOwner.GroundedTraveler
+        && conversationFillerHandoffPending;
+}
+
+public static class GroundedTravelerRoutingPolicy
+{
+    public static bool ShouldGround(
+        bool usesGroundedConversationTurns,
+        VisualRequestMode visualMode) =>
+        usesGroundedConversationTurns
+        || visualMode != VisualRequestMode.None;
+}
+
+public static class PromotedProvisionalTranscriptPolicy
+{
+    public static bool Matches(
+        string? promotedTranscript,
+        string finalTranscript,
+        TimeSpan age,
+        TimeSpan protectionDeadline)
+    {
+        if (string.IsNullOrWhiteSpace(promotedTranscript)
+            || age > protectionDeadline)
+        {
+            return false;
+        }
+
+        var promoted = promotedTranscript.Trim();
+        var final = finalTranscript.Trim();
+        return final.StartsWith(
+                promoted,
+                StringComparison.OrdinalIgnoreCase)
+            || promoted.StartsWith(
+                final,
+                StringComparison.OrdinalIgnoreCase);
+    }
 }

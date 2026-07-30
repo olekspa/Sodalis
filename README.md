@@ -59,6 +59,10 @@ Set-Location Sodalis
 .\scripts\start-tray.ps1
 ```
 
+The build finishes with a scoped MCP initialize/tools-list probe. The probe
+passes the `mcp` mode explicitly and refuses to continue if the executable
+falls through to normal tray/setup mode.
+
 The telemetry setup, protocol, and deployment runbook is in
 [docs/TELEMETRY.md](docs/TELEMETRY.md). `start_expedition` launches through
 OWML whenever telemetry is enabled.
@@ -74,17 +78,23 @@ This path gives Sodalis direct ownership of the Voice session, live telemetry co
 1. From an ordinary Codex text task with the refreshed Sodalis plugin, say **“Start the expedition.”** The tool starts the tray, launches or restores Outer Wilds, foregrounds it, establishes the camera feed and persistent context, and connects owned Voice.
 2. Alternatively, launch Outer Wilds and right-click the tray icon, then select **Start Sodalis-owned Voice**. The same launcher now restores a minimized game automatically.
 3. After telemetry resolves the loaded player profile and its persistent history, one grounded telemetry-only greeting recalls the newest confirmed journal moment and the newest open investigative thread. At the game menu, your only intended manual step is clicking **Resume Expedition**.
-4. Ordinary conversation waits for the finalized speech transcript, then creates one compact grounded turn containing the exact utterance and a fresh complete telemetry block. “Look at this,” “can you see this?”, “what is that?”, “where am I?”, target questions, and feed questions remain telemetry-only and do not capture screenshots. When a grounded answer takes longer than about 850 ms, Mica may add one brief humm, laugh, or thinking sound; `investigate` may use a longer staged filler sequence. A randomized 8–18 second telemetry opportunity, with a 24-second hard maximum, waits for the conversational floor and may react to a meaningful state change. The exact word **“investigate”** is the sole screenshot trigger and activates one high-detail 100–150 word examination. No synonym or other visual phrase activates it.
-5. Use **Push telemetry turn to owned Voice now** in the tray when testing cadence and proactive personality.
+4. Ordinary conversation is generated and spoken immediately by the owned realtime Voice session using fresh telemetry and a compact, spoiler-filtered RAG packet retrieved from the full private corpus. The exact word **“investigate”** is the sole screenshot trigger and uses the isolated grounded generator for extra reasoning over one fresh high-detail frame. No synonym or other visual phrase activates image capture.
+5. Realtime privately uses a brief response buffer to form the complete thought and verify the grammatical subject before speaking. This is prompt-guided silent planning, not audible filler or a guaranteed client-side delay. Present-tense game-state questions naturally gain an additional evidence boundary because Realtime must complete the local state lookup before answering.
+6. Use **Push telemetry turn to owned Voice now** in the tray when testing cadence and proactive personality.
 
 The owned session uses Windows' default playback device. Its microphone is selected by `ownedVoicePhysicalMicrophoneContains` in [config/sodalis.settings.json](config/sodalis.settings.json).
 
-The realtime thread deliberately uses Codex personality `none` and acts only as a transcription and exact-speech transport. Its output remains muted except for client-appended speech. The isolated grounded thread answers every finalized utterance with the configured model, current telemetry, an 8 KB project-document allowance, and the private visual-lore context. No mid-session developer or telemetry message is appended to realtime as conversational input.
+The realtime thread deliberately uses Codex personality `none` and receives Mica's complete conversational contract, fresh speech-onset telemetry, confirmed disclosure state, and a bounded location/object/open-thread RAG packet. It owns ordinary answers. Retrieval searches the full private corpus but injects at most four focused excerpts, with location matches capped separately so current questions still receive contextual results. Realtime also has a local read-only `get_current_game_state` function tool and must call it for present-tense location, NPC, target, interaction, ship, tool, signal, probe, or danger questions. Its compact freshness-stamped result includes the disclosed loop clock, current location/area, meaningful hazards, dialogue/targets/NPC evidence, raised tools/signals/probe, and critical ship state while omitting healthy defaults and bulk prompt policy; each result supersedes older live-state context. The isolated grounded thread is reserved for startup/recovery, quiet-floor proactive turns, and exact-word `investigate`; only investigation attaches a screenshot.
 
 The distributable plugin source is in `plugins/sodalis`. The installer can add
 `olekspa/Sodalis` as a Codex marketplace and enable the plugin only with
 explicit consent. Restart Codex Desktop afterward. Its skill is explicit-only
 so ordinary Codex tasks do not become Mica expeditions.
+
+For local development, use this repository's `.agents/plugins/marketplace.json`
+and install `sodalis@sodalis`. Keep `plugins/sodalis` as the single editable
+plugin source; do not maintain a second copy under the user profile. Codex's
+generated plugin cache is disposable installation state, not source.
 
 ## Tool behavior
 

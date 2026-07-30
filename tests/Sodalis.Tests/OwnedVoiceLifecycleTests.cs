@@ -183,7 +183,7 @@ public sealed class OwnedVoiceLifecycleTests
     }
 
     [Fact]
-    public async Task CompletedOrdinaryWordQueuesOneGroundedConversationTurn()
+    public async Task CompletedOrdinaryWordRemainsRealtimeWithoutFalseInvestigation()
     {
         var (service, dataDirectory) = CreateService();
         SetPrivateField(service, "_threadId", "voice-thread");
@@ -216,8 +216,8 @@ public sealed class OwnedVoiceLifecycleTests
             GetPrivateField(service, "_voiceFloor")).Snapshot();
         Assert.Equal(VoiceFloorOwner.None, floor.Owner);
         Assert.Equal(0, GetPrivateField(service, "_provisionalVisualMute"));
-        Assert.Equal(1, GetPrivateField(service, "_suppressDelegatedVoiceResponses"));
-        Assert.Equal(1, GetPrivateField(service, "_pendingUserTranscripts"));
+        Assert.Equal(0, GetPrivateField(service, "_suppressDelegatedVoiceResponses"));
+        Assert.Equal(0, GetPrivateField(service, "_pendingUserTranscripts"));
 
         await service.DisposeAsync();
         Directory.Delete(dataDirectory, recursive: true);

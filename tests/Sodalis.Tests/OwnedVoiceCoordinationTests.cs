@@ -111,9 +111,12 @@ public sealed class OwnedVoiceCoordinationTests
         Assert.False(conversation.IncludeJournal);
         Assert.True(investigate.IncludeJournal);
         Assert.Equal(TimeSpan.FromSeconds(90), investigate.Deadline);
-        Assert.Equal((25, 55), (heartbeat.MinimumWords, heartbeat.MaximumWords));
+        Assert.True(heartbeat.IncludeJournal);
+        Assert.Equal(16, heartbeat.RecentJournalLimit);
+        Assert.Equal(10, heartbeat.OpenThreadLimit);
+        Assert.Equal((8, 26), (heartbeat.MinimumWords, heartbeat.MaximumWords));
         Assert.Equal(
-            (8, 55),
+            (8, 45),
             (conversation.MinimumWords, conversation.MaximumWords));
         Assert.Equal((25, 60), (look.MinimumWords, look.MaximumWords));
         Assert.Equal(
@@ -417,6 +420,115 @@ public sealed class OwnedVoiceCoordinationTests
         Assert.DoesNotContain("link", staleMessage, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("missed that visual turn", otherMessage);
         Assert.DoesNotContain("link", otherMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ConversationRecoveryNeverPretendsThatVisualEvidenceFailed()
+    {
+        var timeoutMessage = GroundedConversationRecoveryMessagePolicy.Build(
+            new TimeoutException("slow"));
+        var failureMessage = GroundedConversationRecoveryMessagePolicy.Build(
+            new ArgumentNullException("journal"));
+
+        Assert.Contains("words reached me", timeoutMessage);
+        Assert.Contains("radio stumbled", failureMessage);
+        Assert.DoesNotContain("view", timeoutMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("visual", failureMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("show me", failureMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, false, false, false)]
+    [InlineData(true, true, true, false)]
+    [InlineData(false, true, false, false)]
+    public void GroundedConversationKeepsRealtimeMutedBetweenExplicitSpeech(
+        bool usesGroundedConversationTurns,
+        bool pendingSpeechRequestsEmpty,
+        bool latencyBridgeInProgress,
+        bool expectedSkip)
+    {
+        Assert.Equal(
+            expectedSkip,
+            RealtimeOutputRestorePolicy.ShouldSkip(
+                usesGroundedConversationTurns,
+                pendingSpeechRequestsEmpty,
+                latencyBridgeInProgress));
+    }
+
+    [Theory]
+    [InlineData(VoiceFloorOwner.GroundedTraveler, true, true)]
+    [InlineData(VoiceFloorOwner.GroundedTraveler, false, false)]
+    [InlineData(VoiceFloorOwner.Realtime, true, false)]
+    [InlineData(VoiceFloorOwner.Investigation, true, false)]
+    public void ConversationFillerRetainsItsFloorUntilGroundedHandoff(
+        VoiceFloorOwner owner,
+        bool handoffPending,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            GroundedFillerHandoffPolicy.ShouldRetainFloor(
+                owner,
+                handoffPending));
+        Assert.True(
+            GroundedFillerHandoffPolicy.OutputIdleTimeout
+                > TimeSpan.FromSeconds(3));
+        Assert.True(
+            GroundedFillerHandoffPolicy.RequiredQuiet
+                > TimeSpan.FromSeconds(1));
+    }
+
+    [Theory]
+    [InlineData(false, VisualRequestMode.None, false)]
+    [InlineData(false, VisualRequestMode.Investigation, true)]
+    [InlineData(true, VisualRequestMode.None, true)]
+    public void TravelerRoutingCanIsolateOrdinaryConversationAndAlwaysGroundsVisualWork(
+        bool usesGroundedConversationTurns,
+        VisualRequestMode visualMode,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            GroundedTravelerRoutingPolicy.ShouldGround(
+                usesGroundedConversationTurns,
+                visualMode));
+    }
+
+    [Theory]
+    [InlineData(
+        "investigate what's in front of me",
+        "investigate what's in front of me",
+        12,
+        true)]
+    [InlineData(
+        "investigate what's in front",
+        "investigate what's in front of me",
+        89,
+        true)]
+    [InlineData(
+        "investigate what's in front of me",
+        "where should I go",
+        12,
+        false)]
+    [InlineData(
+        "investigate what's in front of me",
+        "investigate what's in front of me",
+        91,
+        false)]
+    public void LateFinalInvestigationIsDeduplicatedForTheProtectedTurn(
+        string promoted,
+        string final,
+        int ageSeconds,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            PromotedProvisionalTranscriptPolicy.Matches(
+                promoted,
+                final,
+                TimeSpan.FromSeconds(ageSeconds),
+                TimeSpan.FromSeconds(90)));
     }
 
     [Theory]
