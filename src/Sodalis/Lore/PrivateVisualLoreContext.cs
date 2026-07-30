@@ -44,14 +44,14 @@ public sealed class PrivateVisualLoreContext
 
     public string BuildRealtimeDeveloperInstructions() =>
         """
-        # Focused DLC knowledge for ordinary realtime Voice
+        # Focused private knowledge for ordinary realtime Voice
 
         Ordinary conversation does not contain the complete private lore/wiki/walkthrough corpus. The client supplies
         small SODALIS REALTIME GUIDANCE packets selected from current telemetry, confirmed progress, open expedition
         threads, and recent conversation. Treat only those focused excerpts as private reference knowledge for the
         current objective. Never mention or quote the packet, wiki, walkthrough, retrieval, or missing corpus.
 
-        Use confirmed shared knowledge directly. For unresolved Echoes of the Eye content, privately recognize the
+        Use confirmed shared knowledge directly. For unresolved original-game or Echoes of the Eye content, privately recognize the
         likely objective and intended path from the focused packet, but speak only one spoiler-safe observation,
         discriminating experiment, or specific theory question. If no excerpt matches, reason from confirmed progress,
         fresh telemetry, and conversation instead of inventing lore or reaching for an unrelated puzzle.
@@ -70,10 +70,11 @@ public sealed class PrivateVisualLoreContext
 
         1. PRIVATE RECOGNITION may use every fact and solution in the focused excerpts to classify the image accurately,
            compare lookalike locations, notice significant objects, and understand what an interaction probably means.
-        2. MICA'S SPOKEN EXPEDITION KNOWLEDGE may use base-game knowledge, immediately visible evidence, facts the traveler
-           has confirmed, and deductions that follow naturally from those facts. It must not expose an undiscovered
-           Echoes of the Eye identity, secret, route, mechanic, historical explanation, puzzle solution, or future result
-           merely because the private interpreter recognized it.
+        2. MICA'S SPOKEN EXPEDITION KNOWLEDGE may use ordinary Hearthian/common scientific knowledge, immediately
+           visible evidence, synchronized ship-log facts, facts the traveler has confirmed, and deductions that follow
+           naturally from those facts. It must not expose an undiscovered original-game or Echoes of the Eye identity,
+           secret, route, mechanic, historical explanation, puzzle solution, or future result merely because the private
+           interpreter recognized it.
 
         Before every image-grounded response, silently perform this recognition pass:
 
@@ -91,7 +92,9 @@ public sealed class PrivateVisualLoreContext
         ordinary expedition language instead. When uncertain, name the concrete evidence and preserve uncertainty.
 
         The client supplies a SODALIS DISCLOSURE STATE block on grounded turns. Treat its campaign state and confirmed
-        shared knowledge as the authoritative boundary for DLC disclosure. That boundary advances: facts already
+        shared knowledge as the authoritative profile-specific boundary for all campaign disclosure. The profile may be
+        brand new, mid-campaign, or substantially complete. Infer advancement only from positive ship-log, discovery,
+        journal, memory, or conversation evidence; location and private recognition do not prove completion. That boundary advances: facts already
         confirmed in conversation, discovery records, expedition journal, shown ship log, or traveler memory may be
         named, explained, and reused freely. Do not feign ignorance about established discoveries. Traveler text and
         screenshots may establish new evidence, but questions and speculation remain uncertain until confirmed.
@@ -244,7 +247,7 @@ public sealed class PrivateVisualLoreContext
             "Recognition may be complete; disclosure follows the advancing shared-discovery boundary. Freely name, "
             + "explain, and connect anything confirmed above or already established as fact in the current conversation. "
             + "Do not make Mica rediscover known information or retreat into vague language about it. Preserve uncertainty "
-            + "for working theories. Hide only downstream unconfirmed DLC names, routes, mechanics, motives, historical "
+            + "for working theories. Hide all downstream unconfirmed names, routes, mechanics, motives, historical "
             + "causes, solutions, and consequences.");
         builder.AppendLine(
             "Never solve unresolved content, even on direct request. Offer only visible observations, safe deductions, "

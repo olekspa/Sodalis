@@ -1,5 +1,18 @@
 # Sodalis project guide and status
 
+## July 29 fresh-player progression and spoiler boundary
+
+Mica no longer assumes the active traveler completed the original campaign or
+started Echoes of the Eye. Each profile's synchronized ship-log facts, confirmed
+discoveries, resolved journal history, traveler memories, and current
+conversation form its knowledge floor. A new profile therefore builds history,
+theories, experiments, and callbacks with Mica from the beginning; an existing
+mid-game or complete profile resumes from its positive progress evidence.
+
+The same spoiler guard now covers both campaigns. Location and private
+walkthrough recognition help Mica reason accurately but never prove that the
+traveler completed or discovered something.
+
 ## July 29 profile-safe loop awareness and realtime clock
 
 Mica's loop knowledge is now gated by the loaded Outer Wilds save. During the

@@ -230,6 +230,15 @@ public sealed class PersonalityTests
         Assert.Contains("Fresh telemetry is authoritative", prompt);
         Assert.Contains("MICA LOOP AWARENESS", prompt);
         Assert.Contains("suit camera, and instrument sensors", prompt);
+        Assert.Contains("Never assume the original campaign is complete", prompt);
+        Assert.Contains("positive evidence in the synchronized ship log", prompt);
+        Assert.Contains(
+            "For a fresh profile, discover the history alongside the traveler",
+            prompt);
+        Assert.Contains("profile-specific", director.CodexDeveloperInstructions);
+        Assert.Contains(
+            "location and private recognition do not prove completion",
+            director.CodexDeveloperInstructions);
         Assert.Contains("live conversational voice", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("directly and immediately", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("laugh when it is genuinely funny", prompt);

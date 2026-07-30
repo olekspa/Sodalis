@@ -26,6 +26,10 @@ public sealed class PrivateVisualLoreContextTests
         Assert.Contains("PRIVATE RECOGNITION", instructions);
         Assert.Contains("MICA'S SPOKEN EXPEDITION KNOWLEDGE", instructions);
         Assert.Contains("must not expose an undiscovered", instructions);
+        Assert.Contains("profile-specific boundary", instructions);
+        Assert.Contains(
+            "location and private recognition do not prove completion",
+            instructions);
         Assert.Equal(Corpus.Trim().Length, context.CorpusCharacterCount);
     }
 
@@ -36,7 +40,8 @@ public sealed class PrivateVisualLoreContextTests
 
         var instructions = context.BuildRealtimeDeveloperInstructions();
 
-        Assert.Contains("Focused DLC knowledge", instructions);
+        Assert.Contains("Focused private knowledge", instructions);
+        Assert.Contains("original-game or Echoes of the Eye", instructions);
         Assert.Contains("SODALIS REALTIME GUIDANCE", instructions);
         Assert.Contains("one spoiler-safe observation", instructions);
         Assert.DoesNotContain("FORBIDDEN ARCHIVE", instructions);

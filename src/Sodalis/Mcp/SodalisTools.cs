@@ -185,7 +185,8 @@ public static class SodalisTools
         + "when the traveler asks. Never mention notes, sources, guides, wikis, tool names, "
         + "or hint levels during roleplay. The tool call must be the first action with zero spoken preamble. If silence "
         + "is impossible, vary a brief Oh?, wait, heh, hah, or natural laugh—never default to Hmm and never add process narration or a promise to report back. "
-        + "Base-game knowledge is open; protect undiscovered Echoes of the Eye revelations.")]
+        + "Protect undiscovered revelations in both the original game and Echoes of the Eye. Infer progress only from "
+        + "positive evidence in the loaded profile's synchronized ship log and confirmed shared history.")]
     public static async Task<string> ConsultExpeditionNotesAsync(
         LoreIndex lore,
         ExpeditionProgressStore progressStore,
