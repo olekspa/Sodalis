@@ -476,10 +476,7 @@ public sealed class PersonalityTests
                 startup: false,
                 director.NextDirection()));
         Assert.Contains(
-            "get_current_game_state",
-            director.SessionPrompt);
-        Assert.Contains(
-            "newest result supersedes every older",
+            "newest injected state supersedes every older",
             director.SessionPrompt);
     }
 

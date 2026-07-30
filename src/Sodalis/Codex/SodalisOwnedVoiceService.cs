@@ -655,7 +655,6 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 _runCancellation.Token);
             await _webRtc.ApplyAnswerAsync(answer, _runCancellation.Token);
             await _webRtc.WaitForConnectionAsync(_runCancellation.Token);
-            await _webRtc.ConfigureGroundingToolsAsync(_runCancellation.Token);
 
             _groundedSpeechWebRtc = new WebRtcTransportBridge(_log);
             _groundedSpeechWebRtc.OutputActivityChanged +=
@@ -3628,7 +3627,6 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                             ?? GetString(eventArgs.Payload, "response_id"),
                         CorrelationId:
                             _realtimeLatencyTracker.CurrentCorrelationId(now)));
-                TryHandleRealtimeFunctionCall(eventArgs.Payload);
                 break;
             case "response.cancelled":
                 _sessionTelemetry.RecordLifecycle(
@@ -3643,91 +3641,6 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                         CorrelationId:
                             _realtimeLatencyTracker.CurrentCorrelationId(now)));
                 break;
-        }
-    }
-
-    private void TryHandleRealtimeFunctionCall(JsonElement payload)
-    {
-        if (!payload.TryGetProperty("response", out var response)
-            || !response.TryGetProperty("output", out var output)
-            || output.ValueKind != JsonValueKind.Array)
-        {
-            return;
-        }
-
-        foreach (var item in output.EnumerateArray())
-        {
-            if (!item.TryGetProperty("type", out var type)
-                || !string.Equals(
-                    type.GetString(),
-                    "function_call",
-                    StringComparison.Ordinal)
-                || !item.TryGetProperty("name", out var name)
-                || !string.Equals(
-                    name.GetString(),
-                    "get_current_game_state",
-                    StringComparison.Ordinal)
-                || !item.TryGetProperty("call_id", out var callIdProperty)
-                || string.IsNullOrWhiteSpace(callIdProperty.GetString()))
-            {
-                continue;
-            }
-
-            var callId = callIdProperty.GetString()!;
-            _sessionTelemetry.RecordLifecycle(
-                new OwnedVoiceLifecycleEvent(
-                    DateTimeOffset.UtcNow,
-                    "realtime.grounding-tool-requested",
-                    Reason: "get_current_game_state"));
-            _ = CompleteCurrentGameStateToolAsync(callId);
-        }
-    }
-
-    private async Task CompleteCurrentGameStateToolAsync(string callId)
-    {
-        try
-        {
-            var webRtc = _webRtc
-                ?? throw new InvalidOperationException(
-                    "Realtime transport is unavailable.");
-            var now = DateTimeOffset.UtcNow;
-            var loopAwareness = _telemetry?.GetCurrentPlayerProgress();
-            var includeLoopState =
-                LoopAwarenessContextFormatter.IsUnlocked(loopAwareness);
-            var output = JsonSerializer.Serialize(
-                new
-                {
-                    requestedAtUtc = now,
-                    currentState = _telemetry?.BuildRealtimeToolContext(
-                        now,
-                        includeLoopState)
-                        ?? "status=unavailable",
-                });
-            await webRtc.SubmitFunctionCallOutputAsync(
-                callId,
-                output,
-                _runCancellation?.Token ?? CancellationToken.None);
-            _sessionTelemetry.RecordLifecycle(
-                new OwnedVoiceLifecycleEvent(
-                    DateTimeOffset.UtcNow,
-                    "realtime.grounding-tool-completed",
-                    Reason: "get_current_game_state",
-                    PromptCharacters: output.Length));
-        }
-        catch (OperationCanceledException) when (
-            _runCancellation?.IsCancellationRequested != false)
-        {
-        }
-        catch (Exception exception)
-        {
-            _log.Warning(
-                "Could not complete realtime current-game-state tool: "
-                + exception.Message);
-            _sessionTelemetry.RecordLifecycle(
-                new OwnedVoiceLifecycleEvent(
-                    DateTimeOffset.UtcNow,
-                    "realtime.grounding-tool-failed",
-                    Reason: exception.Message));
         }
     }
 
@@ -5762,7 +5675,6 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 cancellation.Token);
             await bridge.ApplyAnswerAsync(answer, cancellation.Token);
             await bridge.WaitForConnectionAsync(cancellation.Token);
-            await bridge.ConfigureGroundingToolsAsync(cancellation.Token);
             await bridge.SetOutputMutedAsync(true, cancellation.Token);
             Interlocked.Exchange(ref _realtimeOutputMuted, 1);
             Interlocked.Exchange(ref _voiceOutputActive, 0);

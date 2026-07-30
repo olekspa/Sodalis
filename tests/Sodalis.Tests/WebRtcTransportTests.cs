@@ -28,9 +28,9 @@ public sealed class WebRtcTransportTests
         Assert.Contains("control-event-received", page);
         Assert.NotNull(typeof(WebRtcTransportBridge)
             .GetMethod("ConfigureSemanticVadAsync"));
-        Assert.NotNull(typeof(WebRtcTransportBridge)
+        Assert.Null(typeof(WebRtcTransportBridge)
             .GetMethod("ConfigureGroundingToolsAsync"));
-        Assert.NotNull(typeof(WebRtcTransportBridge)
+        Assert.Null(typeof(WebRtcTransportBridge)
             .GetMethod("SubmitFunctionCallOutputAsync"));
         Assert.Null(typeof(WebRtcTransportBridge)
             .GetMethod("CancelOutputAsync"));
