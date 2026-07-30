@@ -383,7 +383,8 @@ public sealed class PersonalityTests
 
         var prompt = director.BuildTelemetryTurnPrompt(
             startup: true,
-            director.NextDirection());
+            director.NextDirection(),
+            preferredTravelerName: "Hatchling");
 
         Assert.Contains("one opening greeting", prompt);
         Assert.Contains("fireside-style hello", prompt);
@@ -409,21 +410,41 @@ public sealed class PersonalityTests
     }
 
     [Fact]
-    public void StartupAsksForNameOnlyWhenProfileHasNoPreferredName()
+    public void UnnamedProfileGetsOneTimeMicaIntroductionAndNameQuestion()
     {
         var director = new MicaCharacterDirector();
 
         var unnamed = director.BuildTelemetryTurnPrompt(
             startup: true,
             director.NextDirection());
+
+        Assert.Contains("one-time first-meeting introduction", unnamed);
+        Assert.Contains("\"I'm Mica.\"", unnamed);
+        Assert.Contains("Timber Hearth's model-ship builder", unnamed);
+        Assert.Contains("Slate's apprentice", unnamed);
+        Assert.Contains("Village crater", unnamed);
+        Assert.Contains("what the traveler wants to be called", unnamed);
+        Assert.Contains("next clear naming reply will be stored", unnamed);
+        Assert.DoesNotContain("returning expedition", unnamed);
+        Assert.DoesNotContain("newest confirmed journal entry", unnamed);
+    }
+
+    [Fact]
+    public void NamedProfileGetsRegularGreetingWithoutFirstMeetingIntroduction()
+    {
+        var director = new MicaCharacterDirector();
+
         var named = director.BuildTelemetryTurnPrompt(
             startup: true,
             director.NextDirection(),
             preferredTravelerName: "Riebeck");
 
-        Assert.Contains("asking what the traveler wants to be called", unnamed);
         Assert.Contains("Riebeck", named);
         Assert.Contains("Do not ask for their name again", named);
+        Assert.Contains("returning expedition", named);
+        Assert.Contains("newest confirmed journal entry", named);
+        Assert.DoesNotContain("one-time first-meeting introduction", named);
+        Assert.DoesNotContain("\"I'm Mica.\"", named);
     }
 
     [Theory]

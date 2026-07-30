@@ -227,10 +227,21 @@ public sealed class MicaCharacterDirector
 
         if (startup)
         {
-            var travelerNameDirective = string.IsNullOrWhiteSpace(
-                preferredTravelerName)
-                ? "No preferred traveler name is stored for this profile. End the greeting by warmly asking what the traveler wants to be called. Ask once, plainly and naturally, without suggesting a name or claiming to have forgotten it."
-                : $"The traveler's enduring preferred name for this profile is {preferredTravelerName.Trim()}. Address them by that name naturally in this greeting and continue using it in future conversation without overusing it. Do not ask for their name again.";
+            if (string.IsNullOrWhiteSpace(preferredTravelerName))
+            {
+                return $"""
+                    This profile has no stored traveler name. Give the one-time first-meeting introduction instead of the regular returning-expedition greeting.
+
+                    Speak 45 to 70 useful words in three to five natural sentences. Introduce yourself plainly by name: "I'm Mica." Briefly say that you are Timber Hearth's model-ship builder and Slate's apprentice, and give one small lively detail about growing up or experimenting in the Village crater. Mention the homemade suit-radio receiver only if it fits without crowding the greeting. Keep this a tiny personal story, not a biography, lore lecture, recap, or list.
+
+                    End with one direct, warm question asking what the traveler wants to be called. Do not suggest a name, claim to have forgotten it, use a placeholder, or ask any other question. Their next clear naming reply will be stored for future expeditions, so make the question unmistakable.
+
+                    Sound bright, friendly, curious, and unmistakably Mica. Scene stance: {direction.EmotionalRegister}. At most one small audible reaction or playful beat may emerge naturally. Do not mention profile data, storage, setup, the app, Voice, telemetry, prompts, tools, memory machinery, or hidden work. No screenshot is attached; do not invent current visual details.
+                    """;
+            }
+
+            var travelerNameDirective =
+                $"The traveler's enduring preferred name for this profile is {preferredTravelerName.Trim()}. Address them by that name naturally in this greeting and continue using it in future conversation without overusing it. Do not ask for their name again.";
             var history = greetingHistory ?? StartupGreetingHistory.Empty;
             var storyShape = StartupStoryShape(history.Sequence);
             var recentOpenings = history.RecentOpenings.Count == 0
