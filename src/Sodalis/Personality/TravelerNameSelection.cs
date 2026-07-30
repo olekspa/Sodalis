@@ -6,6 +6,8 @@ namespace Sodalis.Personality;
 public static partial class TravelerNameSelection
 {
     public const string MemoryKey = "preferred-name";
+    public const string DirectQuestion =
+        "Before we launch into trouble together—what should I call you?";
 
     public static string? From(ExpeditionProgress progress) =>
         progress.CompanionMemories
@@ -37,6 +39,18 @@ public static partial class TravelerNameSelection
         return true;
     }
 
+    public static bool ContainsDirectQuestion(string text) =>
+        !string.IsNullOrWhiteSpace(text)
+        && DirectNameQuestionPattern().IsMatch(text);
+
+    public static string EnsureDirectQuestion(string text)
+    {
+        var trimmed = text.Trim();
+        return ContainsDirectQuestion(trimmed)
+            ? trimmed
+            : $"{trimmed} {DirectQuestion}";
+    }
+
     [GeneratedRegex(
         @"^(?:(?:my name is|call me|you can call me|i(?:'d| would) like to be called|i go by)\s+)(?<name>.+)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -51,4 +65,9 @@ public static partial class TravelerNameSelection
         @"^[\p{L}\p{M}][\p{L}\p{M}'’\- ]*$",
         RegexOptions.CultureInvariant)]
     private static partial Regex ValidNamePattern();
+
+    [GeneratedRegex(
+        @"\b(?:what should I call you|what (?:do|would) you (?:want|like) to be called|what's your name|what is your name)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DirectNameQuestionPattern();
 }

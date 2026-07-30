@@ -144,19 +144,22 @@ public sealed class OuterWildsTelemetryClient : IAsyncDisposable
 
     public string BuildContext(
         DateTimeOffset? now = null,
-        bool includeIdentityEvidence = true) =>
+        bool includeIdentityEvidence = true,
+        bool includeLoopState = true) =>
         GameStateContextFormatter.Format(
             GetCurrentGameState(),
             GetContextEvents(now ?? DateTimeOffset.UtcNow),
             GetTelemetryStatus(),
             TimeSpan.FromSeconds(_settings.TelemetryStaleAfterSeconds),
             now ?? DateTimeOffset.UtcNow,
-            includeIdentityEvidence: includeIdentityEvidence);
+            includeIdentityEvidence: includeIdentityEvidence,
+            includeLoopState: includeLoopState);
 
     public string BuildContextForEvidence(
         DateTimeOffset evidenceTimestamp,
         DateTimeOffset? now = null,
-        bool includeIdentityEvidence = true)
+        bool includeIdentityEvidence = true,
+        bool includeLoopState = true)
     {
         TelemetrySnapshot? snapshot;
         lock (_gate)
@@ -175,7 +178,8 @@ public sealed class OuterWildsTelemetryClient : IAsyncDisposable
             TimeSpan.FromSeconds(_settings.TelemetryStaleAfterSeconds),
             now ?? DateTimeOffset.UtcNow,
             evidenceTimestamp,
-            includeIdentityEvidence);
+            includeIdentityEvidence,
+            includeLoopState);
     }
 
     public async ValueTask DisposeAsync()

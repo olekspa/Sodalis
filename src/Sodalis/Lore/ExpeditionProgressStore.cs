@@ -176,6 +176,9 @@ public sealed class ExpeditionProgressStore
                 KnowsLaunchCodes = telemetry.KnowsLaunchCodes,
                 WarpedToEye = telemetry.WarpedToEye,
                 ShipLogFacts = (telemetry.ShipLogFacts ?? [])
+                    .Where(static item =>
+                        item.Read is true
+                        || item.RevealOrder is >= 0)
                     .Select(item => new GameProgressFact(
                         item.FactId,
                         item.EntryId,

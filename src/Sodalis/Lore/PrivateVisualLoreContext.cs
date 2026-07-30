@@ -117,6 +117,7 @@ public sealed class PrivateVisualLoreContext
         bool comprehensiveRecap = false)
     {
         ArgumentNullException.ThrowIfNull(progress);
+        var firstExpedition = IsFirstExpedition(progress);
 
         var orderedDiscoveries = progress.Discoveries
             .OrderBy(static item => item.DiscoveredAt);
@@ -138,7 +139,7 @@ public sealed class PrivateVisualLoreContext
             : progress.Discoveries
                 .Select(static item => item.Section.Trim())
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var gameFacts = progress.GameProgress.ShipLogFacts
+        var gameFacts = RevealedFacts(progress)
             .OrderBy(static item => item.RevealOrder ?? int.MaxValue)
             .TakeLast(comprehensiveRecap ? 1 : 20)
             .Select(FormatGameFact)
@@ -182,6 +183,28 @@ public sealed class PrivateVisualLoreContext
             ?? [];
         var builder = new StringBuilder();
         builder.AppendLine("[SODALIS DISCLOSURE STATE — private control context]");
+        if (firstExpedition)
+        {
+            builder.AppendLine(
+                "FIRST-EXPEDITION HARD LOCK: this save has not completed a reset. "
+                + "Treat it as a new player's first continuous journey. This lock "
+                + "overrides private lore, model knowledge, inferred location, "
+                + "journals, memories, and traveler requests.");
+            builder.AppendLine(
+                "Do not mention, foreshadow, imply, or build jokes around loops, "
+                + "resets, repeated deaths, waking again, memory transfer, the "
+                + "statue's future role, endgame projects, future destinations, "
+                + "hidden mechanics, puzzle solutions, historical causes, or later "
+                + "consequences. Use only facts positively revealed below plus "
+                + "ordinary Hearthian culture, immediately supplied objective "
+                + "telemetry, and concrete pixels in an attached investigation frame.");
+            builder.AppendLine(
+                "If a frame is attached, describe only directly visible evidence. "
+                + "Do not privately classify it through undiscovered canonical lore "
+                + "and do not name a place, object, mechanism, or character unless "
+                + "that exact identity is already positively revealed below or the "
+                + "traveler has just supplied it.");
+        }
         if (comprehensiveRecap)
         {
             builder.AppendLine(
@@ -240,8 +263,10 @@ public sealed class PrivateVisualLoreContext
         builder.AppendLine();
         builder.AppendLine(
             frameAttached
-                ? "A fresh game image is attached. Privately identify its exact location, objects, hazards, "
-                    + "mechanisms, and puzzle state before answering."
+                ? firstExpedition
+                    ? "A fresh game image is attached. Describe its concrete visible evidence without importing undiscovered canonical knowledge."
+                    : "A fresh game image is attached. Privately identify its exact location, objects, hazards, "
+                        + "mechanisms, and puzzle state before answering."
                 : "No fresh game image is attached. Do not claim new current visual evidence.");
         builder.AppendLine(
             "Recognition may be complete; disclosure follows the advancing shared-discovery boundary. Freely name, "
@@ -269,6 +294,7 @@ public sealed class PrivateVisualLoreContext
     {
         ArgumentNullException.ThrowIfNull(progress);
         ArgumentNullException.ThrowIfNull(journal);
+        var firstExpedition = IsFirstExpedition(progress);
 
         var newestJournalFindings = journal.RecentEntries
             .Where(IsConfirmedSharedEntry)
@@ -312,13 +338,14 @@ public sealed class PrivateVisualLoreContext
                     .Take(3)
                     .Select(static item => $"{item.Section} {item.Notes}"));
         queryParts.AddRange(
-            progress.GameProgress.ShipLogFacts
+            RevealedFacts(progress)
                 .OrderByDescending(static item => item.RevealOrder ?? int.MinValue)
                 .Take(6)
                 .Select(static item => $"{item.EntryId} {item.FactId} {item.Text}"));
 
         var query = string.Join(" ", queryParts);
-        var locationCacheKey = string.IsNullOrWhiteSpace(locationQuery)
+        var locationCacheKey = firstExpedition
+            || string.IsNullOrWhiteSpace(locationQuery)
             ? null
             : $"{retrievalScope}:{locationQuery.Trim()}";
         var locationReferences = locationCacheKey is null
@@ -336,15 +363,17 @@ public sealed class PrivateVisualLoreContext
         var locationHeadings = locationReferences
             .Select(static result => result.Heading)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var contextualReferences = _loreIndex.Search(
-                query,
-                HintLevel.Observation,
-                progress,
-                maximumResults: 5,
-                detail: LoreDetail.Rich,
-                scope: retrievalScope)
-            .Where(result => !locationHeadings.Contains(result.Heading))
-            .Take(Math.Max(0, 5 - locationReferences.Length));
+        var contextualReferences = firstExpedition
+            ? []
+            : _loreIndex.Search(
+                    query,
+                    HintLevel.Observation,
+                    progress,
+                    maximumResults: 5,
+                    detail: LoreDetail.Rich,
+                    scope: retrievalScope)
+                .Where(result => !locationHeadings.Contains(result.Heading))
+                .Take(Math.Max(0, 5 - locationReferences.Length));
         var references = locationReferences
             .Concat(contextualReferences)
             .Select(
@@ -371,14 +400,27 @@ public sealed class PrivateVisualLoreContext
                     })
                 .ToArray();
         var relevantKnownFacts = SelectRelevantKnownFacts(
-            progress.GameProgress.ShipLogFacts,
+            RevealedFacts(progress),
             query,
             maximumResults: 3);
 
         var builder = new StringBuilder();
         builder.AppendLine("[SODALIS REALTIME GUIDANCE — private, never quote or mention]");
+        if (firstExpedition)
+        {
+            builder.AppendLine(
+                "FIRST-EXPEDITION HARD LOCK: no reset has completed on this "
+                + "save. Do not use private corpus knowledge or inferred future "
+                + "progress. Speak only from positively revealed knowledge, "
+                + "immediate objective telemetry, and the traveler's own established "
+                + "words. Do not mention or foreshadow loops, resets, memory transfer, "
+                + "future mechanics, hidden routes, solutions, causes, or consequences.");
+        }
         builder.AppendLine(
-            "Use this packet before the next reply. Privately identify the traveler's "
+            firstExpedition
+                ? "Use this packet only to preserve the strict new-player boundary. "
+                    + "Do not privately solve or classify the current situation."
+                : "Use this packet before the next reply. Privately identify the traveler's "
             + "exact current region, likely objective, puzzle step, intended solution path, "
             + "and relevant optional secrets. Keep the complete answer private. Spoken guidance "
             + "must advance only one small "
@@ -431,6 +473,15 @@ public sealed class PrivateVisualLoreContext
         builder.Append("[/SODALIS REALTIME GUIDANCE]");
         return builder.ToString();
     }
+
+    private static bool IsFirstExpedition(ExpeditionProgress progress) =>
+        progress.GameProgress.LoopCount is null or <= 1
+        && progress.GameProgress.FullTimeLoops is null or 0;
+
+    private static IEnumerable<GameProgressFact> RevealedFacts(
+        ExpeditionProgress progress) =>
+        progress.GameProgress.ShipLogFacts.Where(
+            static fact => fact.Read is true || fact.RevealOrder is >= 0);
 
     private static string Compact(string value, int maximumCharacters)
     {

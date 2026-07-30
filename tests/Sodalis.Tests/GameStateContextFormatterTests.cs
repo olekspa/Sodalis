@@ -45,6 +45,42 @@ public sealed class GameStateContextFormatterTests
     }
 
     [Fact]
+    public void LockedFirstExpeditionOmitsLoopTimerAndLoopEvents()
+    {
+        var snapshot = Snapshot(Now.AddSeconds(-1));
+        var loopEvent = new TelemetryEvent(
+            1,
+            "event-loop",
+            12,
+            Now.AddSeconds(-1),
+            315,
+            "LOOP_STARTED",
+            JsonDocument.Parse("""{"loop":1}""").RootElement.Clone());
+        var status = new OuterWildsTelemetryStatus(
+            true,
+            true,
+            "websocket",
+            Now,
+            Now,
+            snapshot.TimestampUtc,
+            snapshot.Sequence,
+            1,
+            "0.1.0",
+            null);
+
+        var context = GameStateContextFormatter.Format(
+            snapshot,
+            [loopEvent],
+            status,
+            TimeSpan.FromSeconds(3),
+            Now,
+            includeLoopState: false);
+
+        Assert.DoesNotContain("Current loop timer", context);
+        Assert.DoesNotContain("loop started", context);
+    }
+
+    [Fact]
     public void CanonicalNpcTargetProducesDirectIdentityEvidence()
     {
         var baseline = Snapshot(Now.AddSeconds(-1));

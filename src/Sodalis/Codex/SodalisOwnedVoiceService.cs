@@ -76,7 +76,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     private sealed class GroundedGenerationTiming(
         Stopwatch stopwatch,
         DateTimeOffset startedAt,
-        double acknowledgementMilliseconds)
+        double acknowledgementMilliseconds,
+        string kind)
     {
         private int _firstDeltaRecorded;
 
@@ -86,6 +87,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
         public double AcknowledgementMilliseconds { get; } =
             acknowledgementMilliseconds;
+
+        public string Kind { get; } = kind;
 
         public bool TryRecordFirstDelta() =>
             Interlocked.Exchange(ref _firstDeltaRecorded, 1) == 0;
@@ -120,6 +123,11 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     private readonly LocalSpeechOnsetDetector _localSpeechOnsetDetector = new();
     private readonly RealtimeTranscriptWatchdog _realtimeTranscriptWatchdog =
         new();
+    private readonly RealtimeSpeechContextCoalescer
+        _realtimeSpeechContextCoalescer = new();
+    private readonly RealtimeUtteranceLatencyTracker
+        _realtimeLatencyTracker = new();
+    private readonly RealtimeGuidanceCache _realtimeGuidanceCache = new();
     private readonly StaleSpeechDrainTracker _staleSpeechDrainTracker = new();
     private readonly TranscriptRevisionCoalescer _transcriptCoalescer = new();
     private readonly ProactiveHeartbeatScheduler _heartbeatScheduler;
@@ -135,12 +143,15 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         _groundedGenerationTimings = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, DateTimeOffset>
         _pendingGroundedFirstDeltas = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, DateTimeOffset>
+        _pendingSpeechRequests = new(StringComparer.Ordinal);
     private string _selectedGroundedModel = IntelligenceModel;
     private readonly Queue<string> _recentRealtimeTranscript = new();
     private readonly object _stateGate = new();
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private readonly SemaphoreSlim _groundedTurnGate = new(1, 1);
     private readonly SemaphoreSlim _telemetryContextGate = new(1, 1);
+    private readonly SemaphoreSlim _realtimeGuidanceRefreshGate = new(1, 1);
     private readonly Random _random = new();
     private readonly Channel<byte[]> _microphoneChunks =
         Channel.CreateBounded<byte[]>(
@@ -177,6 +188,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     private int _voiceOutputActive;
     private int _travelerSpeaking;
     private long _realtimeAudioSequence;
+    private long _realtimeInputBytesForwarded;
     private DateTimeOffset _currentAudioStartedAt;
     private string? _currentAudioId;
     private int _groundedTurnInProgress;
@@ -190,12 +202,14 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     private int _characterRefreshRequested;
     private int _assistantTranscriptCount;
     private int _unexpectedStopInProgress;
+    private int _transportRestartInProgress;
     private int _latencyBridgeInProgress;
     private int _captureOutageActive;
     private int _awaitingTravelerName;
     private int _startupGreetingPending;
     private int _consecutiveLowConfidenceHeartbeats;
     private int _investigationInProgress;
+    private int _realtimeOutputMuted;
     private string? _lastLatencyBridgeOpening;
     private string? _pendingAssistantTranscript;
     private string? _latestTravelerTranscript;
@@ -553,6 +567,10 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 _telemetry?.GetPendingDiscoveryEventIds() ?? [];
             var initialRealtimeGuidance =
                 await BuildRealtimeGuidanceContextAsync(_runCancellation.Token);
+            _realtimeGuidanceCache.Store(
+                BuildRealtimeGuidanceCacheKey(),
+                initialRealtimeGuidance,
+                DateTimeOffset.UtcNow);
             RememberRealtimeGuidance(initialRealtimeGuidance, DateTimeOffset.UtcNow);
             async Task StartRealtimeAsync(string? voice)
             {
@@ -633,6 +651,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     Mode: "server_default",
                     Reason: "app-server-compatible"));
             await _webRtc.SetOutputMutedAsync(true, _runCancellation.Token);
+            Interlocked.Exchange(ref _realtimeOutputMuted, 1);
 
             // Starting the app-server/WebRTC session can take foreground focus long
             // enough for borderless/fullscreen games to minimize. Restore the game
@@ -825,6 +844,12 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 chunk,
                 InputSampleRate,
                 cancellationToken);
+            var totalBytes = Interlocked.Add(
+                ref _realtimeInputBytesForwarded,
+                chunk.Length);
+            _realtimeTranscriptWatchdog.ObserveInputForwarded(
+                DateTimeOffset.UtcNow,
+                totalBytes);
         }
     }
 
@@ -847,7 +872,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             if (_realtimeTranscriptWatchdog.ShouldRecover(
                     now,
                     Volatile.Read(ref _microphonePeak)
-                        >= _settings.OwnedVoiceMicrophoneActivityThreshold))
+                        >= _settings.OwnedVoiceMicrophoneActivityThreshold,
+                    _webRtc?.IsConnected == true))
             {
                 _sessionTelemetry.RecordLifecycle(
                     new OwnedVoiceLifecycleEvent(
@@ -858,7 +884,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     "Local microphone speech was repeatedly detected without "
                     + "server VAD or transcript events; rebuilding realtime Voice.");
                 _ = HandleUnexpectedRealtimeStopAsync(
-                    "The realtime transcription path stopped accepting microphone speech.");
+                    "The realtime transcription path stopped accepting microphone speech.",
+                    restartVisualLoop: true);
                 return;
             }
 
@@ -1153,9 +1180,13 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 throw new StartupGameStateChangedException();
             }
 
+            var spokenText = startup
+                && string.IsNullOrWhiteSpace(preferredTravelerName)
+                    ? TravelerNameSelection.EnsureDirectQuestion(response.Text)
+                    : response.Text;
             var spoken = await SpeakGroundedResponseAsync(
                 response.TurnId,
-                response.Text,
+                spokenText,
                 response.Kind,
                 deliveredFrame: null,
                 startup
@@ -1176,14 +1207,21 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 return;
             }
 
-            if (startup && !recovery)
+            if (startup)
             {
                 Interlocked.Exchange(
                     ref _awaitingTravelerName,
-                    preferredTravelerName is null ? 1 : 0);
+                    preferredTravelerName is null
+                    && TravelerNameSelection.ContainsDirectQuestion(spokenText)
+                        ? 1
+                        : 0);
+            }
+
+            if (startup && !recovery)
+            {
                 await _startupGreetingHistoryStore.RecordAsync(
                     greetingHistory,
-                    response.Text,
+                    spokenText,
                     turnCancellation);
             }
 
@@ -2115,7 +2153,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         _groundedGenerationTimings[turnId] = new GroundedGenerationTiming(
             stopwatch,
             startedAt,
-            acknowledgementMilliseconds);
+            acknowledgementMilliseconds,
+            kind);
         if (_pendingGroundedFirstDeltas.TryRemove(
                 turnId,
                 out var pendingFirstDeltaAt))
@@ -2255,6 +2294,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
         try
         {
+            var idleWait = Stopwatch.StartNew();
             var outputIdle = await WaitForVoiceOutputIdleAsync(
                 owner switch
                 {
@@ -2265,6 +2305,12 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     _ => TimeSpan.FromSeconds(3),
                 },
                 cancellationToken);
+            _sessionTelemetry.RecordGroundedStage(
+                kind,
+                Volatile.Read(ref _realtimeOutputMuted) != 0
+                    ? "muted-output-idle-wait"
+                    : "output-idle-wait",
+                idleWait.Elapsed);
             var protectedOwner =
                 GroundedSpeechDeliveryPolicy.MustDeliver(owner);
             if (!outputIdle && !protectedOwner)
@@ -2400,6 +2446,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             }
 
             await webRtc.SetOutputMutedAsync(true, cancellationToken);
+            Interlocked.Exchange(ref _realtimeOutputMuted, 1);
             speechProtectionGeneration = _groundedSpeechInputGate.Begin(
                 allowBargeIn:
                     owner is not VoiceFloorOwner.Investigation
@@ -2419,6 +2466,9 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
             try
             {
+                var appendSpeechStartedAt = DateTimeOffset.UtcNow;
+                _pendingSpeechRequests[turnId] = appendSpeechStartedAt;
+                var appendSpeechStopwatch = Stopwatch.StartNew();
                 await client.RequestAsync(
                     "thread/realtime/appendSpeech",
                     new
@@ -2427,9 +2477,24 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                         text,
                     },
                     cancellationToken);
+                _sessionTelemetry.RecordGroundedStage(
+                    kind,
+                    "append-speech-ack",
+                    appendSpeechStopwatch.Elapsed);
+                _sessionTelemetry.RecordLifecycle(
+                    new OwnedVoiceLifecycleEvent(
+                        DateTimeOffset.UtcNow,
+                        "speech.append-acknowledged",
+                        GenerationId: turnId,
+                        AudioId: turnId,
+                        Mode: kind,
+                        Owner: owner.ToString(),
+                        ElapsedMilliseconds:
+                            appendSpeechStopwatch.Elapsed.TotalMilliseconds));
             }
             catch
             {
+                _pendingSpeechRequests.TryRemove(turnId, out _);
                 if (string.Equals(
                         Interlocked.CompareExchange(
                             ref _pendingCommittedHeartbeatAudioId,
@@ -2635,8 +2700,18 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 _settings.OwnedVoiceMicrophoneActivityThreshold,
                 DateTimeOffset.UtcNow))
         {
+            var onsetAt = DateTimeOffset.UtcNow;
+            var correlationId =
+                _realtimeLatencyTracker.ObserveLocalOnset(onsetAt);
+            _sessionTelemetry.RecordLifecycle(
+                new OwnedVoiceLifecycleEvent(
+                    onsetAt,
+                    "realtime.local-onset",
+                    Owner: VoiceFloorOwner.Traveler.ToString(),
+                    CorrelationId: correlationId));
             _realtimeTranscriptWatchdog.ObserveLocalSpeech(
-                DateTimeOffset.UtcNow);
+                onsetAt,
+                Interlocked.Read(ref _realtimeInputBytesForwarded));
             _ = PushTelemetryContextAsync(
                 "local-traveler-speech",
                 forceAppend: true,
@@ -2905,6 +2980,16 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 case "thread/realtime/closed":
                     if (MatchesCurrentThread(eventArgs.Parameters))
                     {
+                        if (Volatile.Read(ref _transportRestartInProgress) != 0)
+                        {
+                            _sessionTelemetry.RecordLifecycle(
+                                new OwnedVoiceLifecycleEvent(
+                                    DateTimeOffset.UtcNow,
+                                    "realtime.closed-for-transport-restart",
+                                    Reason: "staged-recovery"));
+                            break;
+                        }
+
                         bool wasActive;
                         string message;
                         lock (_stateGate)
@@ -2914,16 +2999,13 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                                 ?? "The Codex realtime session closed.";
                             _status = _status with
                             {
-                                Running = false,
-                                Starting = false,
-                                NextVisualTurnAt = null,
+                                Starting = true,
                                 LastError = message,
                             };
                         }
 
                         if (wasActive)
                         {
-                            _runCancellation?.Cancel();
                             _ = Task.Run(
                                 () => HandleUnexpectedRealtimeStopAsync(message));
                         }
@@ -2962,6 +3044,59 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     now);
             }
 
+            if (_voiceFloor.Snapshot().Owner == VoiceFloorOwner.Realtime
+                && !_groundedSpeechInputGate.Active)
+            {
+                // The microphone is captured by NAudio and injected into a
+                // synthetic WebRTC track, so browser acoustic echo cancellation
+                // cannot remove playback leakage. Keep realtime replies
+                // half-duplex to prevent Mica's output from returning as fresh
+                // traveler input and producing echo/stutter response loops.
+                _groundedSpeechInputGate.Begin(
+                    allowBargeIn: false,
+                    endOnOutputCompletion: true);
+                _groundedSpeechInputGate.ObserveOutputActivity(active: true);
+                _sessionTelemetry.RecordLifecycle(
+                    new OwnedVoiceLifecycleEvent(
+                        now,
+                        "microphone.output-echo-gated",
+                        AudioId: audioId,
+                        Owner: VoiceFloorOwner.Realtime.ToString(),
+                        Reason: "synthetic-track-no-aec"));
+            }
+
+            var activeFloor = _voiceFloor.Snapshot();
+            if (activeFloor.Owner == VoiceFloorOwner.Realtime)
+            {
+                var realtimeLatency =
+                    _realtimeLatencyTracker.ObserveAudioStarted(now);
+                if (realtimeLatency is not null)
+                {
+                    RecordRealtimeAudioLatency(realtimeLatency, now);
+                }
+            }
+
+            if (audioId is not null
+                && _pendingSpeechRequests.TryRemove(
+                    audioId,
+                    out var speechRequestedAt))
+            {
+                var speechToAudio = now - speechRequestedAt;
+                _sessionTelemetry.RecordGroundedStage(
+                    "grounded speech",
+                    "request-to-first-audio",
+                    speechToAudio);
+                _sessionTelemetry.RecordLifecycle(
+                    new OwnedVoiceLifecycleEvent(
+                        now,
+                        "speech.first-audio",
+                        GenerationId: audioId,
+                        AudioId: audioId,
+                        Owner: activeFloor.Owner.ToString(),
+                        ElapsedMilliseconds:
+                            speechToAudio.TotalMilliseconds));
+            }
+
             _currentAudioId = audioId;
             _currentAudioStartedAt = now;
             _sessionTelemetry.RecordLifecycle(
@@ -2976,6 +3111,9 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         else
         {
             var snapshot = _voiceFloor.Snapshot();
+            var realtimeCorrelation = snapshot.Owner == VoiceFloorOwner.Realtime
+                ? _realtimeLatencyTracker.ObserveAudioCompleted(now)
+                : null;
             var investigationFillerOwnsFloor =
                 snapshot.Owner == VoiceFloorOwner.Investigation
                 && Volatile.Read(ref _latencyBridgeInProgress) != 0;
@@ -2994,7 +3132,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     Owner: drainedStaleSpeechId is null
                         ? snapshot.Owner.ToString()
                         : VoiceFloorOwner.CommittedHeartbeat.ToString(),
-                    ElapsedMilliseconds: elapsed));
+                    ElapsedMilliseconds: elapsed,
+                    CorrelationId: realtimeCorrelation));
             if (drainedStaleSpeechId is not null)
             {
                 Interlocked.CompareExchange(
@@ -3062,6 +3201,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 _realtimeTranscriptWatchdog.ObserveServerSpeechOrTranscript();
                 Interlocked.Exchange(ref _travelerSpeaking, 1);
                 ResetProvisionalUserTranscript();
+                var speechStartedCorrelation =
+                    _realtimeLatencyTracker.ObserveServerSpeechStarted(now);
                 _ = PushTelemetryContextAsync(
                     "traveler-speech",
                     forceAppend: true,
@@ -3077,9 +3218,12 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                         now,
                         "vad.speech-started",
                         AudioId: eventId,
-                        Owner: VoiceFloorOwner.Traveler.ToString()));
+                        Owner: VoiceFloorOwner.Traveler.ToString(),
+                        CorrelationId: speechStartedCorrelation));
                 break;
             case "input_audio_buffer.speech_stopped":
+                var speechStoppedCorrelation =
+                    _realtimeLatencyTracker.ObserveServerSpeechStopped(now);
                 Interlocked.Exchange(ref _travelerSpeaking, 0);
                 _voiceFloor.Release(VoiceFloorOwner.Traveler);
                 _lastConversationalActivityAt = now;
@@ -3089,7 +3233,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                         now,
                         "vad.speech-stopped",
                         AudioId: eventId,
-                        Owner: VoiceFloorOwner.Traveler.ToString()));
+                        Owner: VoiceFloorOwner.Traveler.ToString(),
+                        CorrelationId: speechStoppedCorrelation));
                 break;
             case "output_audio_buffer.cleared":
                 Interlocked.Exchange(ref _pendingAssistantTranscript, null);
@@ -3106,6 +3251,22 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                             : "owner-preemption"));
                 break;
             case "response.created":
+                var responseId = GetNestedString(
+                    eventArgs.Payload,
+                    "response",
+                    "id")
+                    ?? GetString(eventArgs.Payload, "response_id");
+                var responseCorrelation =
+                    _realtimeLatencyTracker.ObserveResponseCreated(
+                        now,
+                        responseId);
+                _sessionTelemetry.RecordLifecycle(
+                    new OwnedVoiceLifecycleEvent(
+                        now,
+                        eventArgs.Type,
+                        ResponseId: responseId,
+                        CorrelationId: responseCorrelation));
+                break;
             case "response.done":
             case "response.cancelled":
                 _sessionTelemetry.RecordLifecycle(
@@ -3116,7 +3277,9 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                             eventArgs.Payload,
                             "response",
                             "id")
-                            ?? GetString(eventArgs.Payload, "response_id")));
+                            ?? GetString(eventArgs.Payload, "response_id"),
+                        CorrelationId:
+                            _realtimeLatencyTracker.CurrentCorrelationId(now)));
                 break;
         }
     }
@@ -3152,6 +3315,15 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         var travelerParroting = TravelerParrotingDetector.IsParroting(
             Volatile.Read(ref _latestTravelerTranscript),
             transcript);
+        if (travelerParroting)
+        {
+            _sessionTelemetry.RecordLifecycle(
+                new OwnedVoiceLifecycleEvent(
+                    DateTimeOffset.UtcNow,
+                    "response.traveler-parroting-detected",
+                    Owner: VoiceFloorOwner.Realtime.ToString(),
+                    Reason: "assistant-transcript-overlap"));
+        }
         var correction = travelerParroting
             ? "The previous reply echoed the traveler's sentence. React to its meaning "
                 + "and contribute a new observation, answer, connection, or experiment "
@@ -3217,6 +3389,10 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     private void TryRunRequestedCharacterRefresh()
     {
         if (IsVoiceOutputActive()
+            || IsAnyTurnInProgress()
+            || !_activeVoiceTurns.IsEmpty
+            || Volatile.Read(ref _travelerSpeaking) != 0
+            || Volatile.Read(ref _pendingUserTranscripts) != 0
             || Interlocked.Exchange(ref _characterRefreshRequested, 0) == 0)
         {
             return;
@@ -3352,6 +3528,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 TravelerNameSelection.MemoryKey,
                 name,
                 _runCancellation?.Token ?? CancellationToken.None);
+            _realtimeGuidanceCache.Invalidate();
+            _ = RefreshRealtimeGuidanceCacheAsync();
             _log.Info("Stored the traveler's preferred name for the active profile.");
             await PushTelemetryContextAsync("traveler-name-selected");
             RequestCharacterRefresh(null);
@@ -3404,6 +3582,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
         var now = DateTimeOffset.UtcNow;
         var revision = _transcriptCoalescer.Observe(transcript, now);
+        var realtimeCorrelation =
+            _realtimeLatencyTracker.ObserveTranscriptCommitted(now);
         _sessionTelemetry.RecordLifecycle(
             new OwnedVoiceLifecycleEvent(
                 now,
@@ -3414,7 +3594,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                         : "transcript.committed",
                 UtteranceId: revision.UtteranceId,
                 Reason: revision.TextHash,
-                WordCount: CountWords(revision.Text)));
+                WordCount: CountWords(revision.Text),
+                CorrelationId: realtimeCorrelation));
         if (revision.ReplacedPrevious)
         {
             _sessionTelemetry.RecordTranscriptRevisionMerged();
@@ -4571,6 +4752,69 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                         elapsedMilliseconds
                             - timing.AcknowledgementMilliseconds).ToString("F1"),
                 ElapsedMilliseconds: elapsedMilliseconds));
+        if (timing.Kind.Equals(
+                "traveler investigation",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                _latencyBridgeCancellation?.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+    }
+
+    private void RecordRealtimeAudioLatency(
+        RealtimeAudioLatencySnapshot latency,
+        DateTimeOffset recordedAt)
+    {
+        var components = new List<string>(4);
+        Record(
+            "local-onset-to-first-audio",
+            latency.LocalOnsetToAudioMilliseconds,
+            components);
+        Record(
+            "server-speech-start-to-first-audio",
+            latency.ServerSpeechStartToAudioMilliseconds,
+            components);
+        Record(
+            "server-speech-stop-to-first-audio",
+            latency.ServerSpeechStopToAudioMilliseconds,
+            components);
+        Record(
+            "transcript-to-first-audio",
+            latency.TranscriptToAudioMilliseconds,
+            components);
+        _sessionTelemetry.RecordLifecycle(
+            new OwnedVoiceLifecycleEvent(
+                recordedAt,
+                "realtime.first-audio",
+                GenerationId: latency.ResponseId,
+                AudioId: _currentAudioId,
+                Mode: "realtime",
+                Reason: string.Join(",", components),
+                ElapsedMilliseconds:
+                    latency.TranscriptToAudioMilliseconds,
+                CorrelationId: latency.CorrelationId));
+
+        void Record(
+            string stage,
+            double? milliseconds,
+            List<string> summary)
+        {
+            if (milliseconds is null)
+            {
+                return;
+            }
+
+            _sessionTelemetry.RecordGroundedStage(
+                "realtime",
+                stage,
+                TimeSpan.FromMilliseconds(milliseconds.Value));
+            summary.Add($"{stage}={milliseconds.Value:F1}ms");
+        }
     }
 
     private void CancelDelegatedSpeechForInvestigation()
@@ -4675,6 +4919,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             }
 
             await webRtc.SetOutputMutedAsync(true, CancellationToken.None);
+            Interlocked.Exchange(ref _realtimeOutputMuted, 1);
             _sessionTelemetry.RecordLifecycle(
                 new OwnedVoiceLifecycleEvent(
                     DateTimeOffset.UtcNow,
@@ -4716,6 +4961,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         try
         {
             await webRtc.SetOutputMutedAsync(false, CancellationToken.None);
+            Interlocked.Exchange(ref _realtimeOutputMuted, 0);
             _sessionTelemetry.RecordLifecycle(
                 new OwnedVoiceLifecycleEvent(
                     DateTimeOffset.UtcNow,
@@ -4735,14 +4981,16 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         }
     }
 
-    private async Task HandleUnexpectedRealtimeStopAsync(string message)
+    private async Task<bool> HandleUnexpectedRealtimeStopAsync(
+        string message,
+        bool restartVisualLoop = false)
     {
         if (Interlocked.CompareExchange(
                 ref _unexpectedStopInProgress,
                 1,
                 0) != 0)
         {
-            return;
+            return false;
         }
 
         try
@@ -4750,6 +4998,16 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             await _lifecycleGate.WaitAsync();
             try
             {
+                if (await TryRestartRealtimeTransportAsync(message))
+                {
+                    if (restartVisualLoop)
+                    {
+                        _ = RestartVisualLoopAfterRecoveryAsync(_visualLoop);
+                    }
+
+                    return true;
+                }
+
                 var summary = _sessionTelemetry.Complete(
                     _sessionQualityMetrics.GetSnapshot(),
                     DateTimeOffset.UtcNow);
@@ -4767,16 +5025,236 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             UnexpectedlyStopped?.Invoke(
                 this,
                 new OwnedVoiceUnexpectedlyStoppedEventArgs(message));
+            return false;
         }
         catch (Exception exception)
         {
             _log.Error(
                 "Could not clean up after the realtime session closed.",
                 exception);
+            return false;
         }
         finally
         {
             Interlocked.Exchange(ref _unexpectedStopInProgress, 0);
+        }
+    }
+
+    private async Task RestartVisualLoopAfterRecoveryAsync(Task? previousLoop)
+    {
+        await AwaitShutdownTaskAsync(previousLoop);
+        var cancellation = _runCancellation;
+        if (cancellation is null
+            || cancellation.IsCancellationRequested
+            || !GetStatus().Running)
+        {
+            return;
+        }
+
+        _visualLoop = Task.Run(
+            () => RunVisualLoopAsync(cancellation.Token),
+            CancellationToken.None);
+    }
+
+    private async Task<bool> TryRestartRealtimeTransportAsync(string reason)
+    {
+        var client = _client;
+        var threadId = _threadId;
+        var cancellation = _runCancellation;
+        if (client is null
+            || string.IsNullOrWhiteSpace(threadId)
+            || string.IsNullOrWhiteSpace(_groundedThreadId)
+            || !client.IsRunning
+            || cancellation is null
+            || cancellation.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        if (Interlocked.CompareExchange(
+                ref _transportRestartInProgress,
+                1,
+                0) != 0)
+        {
+            return false;
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        _sessionTelemetry.RecordLifecycle(
+            new OwnedVoiceLifecycleEvent(
+                DateTimeOffset.UtcNow,
+                "realtime.transport-restart-started",
+                Reason: reason));
+        try
+        {
+            try
+            {
+                await client.RequestAsync(
+                    "thread/realtime/stop",
+                    new { threadId },
+                    CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                _log.Info(
+                    "The previous realtime session was already unavailable "
+                    + $"during staged recovery: {exception.Message}");
+            }
+
+            var previousBridge = _webRtc;
+            if (previousBridge is not null)
+            {
+                previousBridge.OutputActivityChanged -=
+                    OnWebRtcOutputActivityChanged;
+                previousBridge.RealtimeControlEventReceived -=
+                    OnRealtimeControlEventReceived;
+                await previousBridge.DisposeAsync();
+            }
+
+            var bridge = new WebRtcTransportBridge(_log);
+            bridge.OutputActivityChanged += OnWebRtcOutputActivityChanged;
+            bridge.RealtimeControlEventReceived +=
+                OnRealtimeControlEventReceived;
+            _webRtc = bridge;
+            _remoteSdp = new TaskCompletionSource<string>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var offer = await bridge.CreateOfferAsync(cancellation.Token);
+            var direction = _characterDirector.NextDirection();
+            var cachedGuidance = _realtimeGuidanceCache.Get(
+                BuildRealtimeGuidanceCacheKey(),
+                DateTimeOffset.UtcNow,
+                out var guidanceRefreshRequired);
+            if (guidanceRefreshRequired)
+            {
+                _ = RefreshRealtimeGuidanceCacheAsync();
+            }
+
+            var initialItems = new object[]
+            {
+                new
+                {
+                    role = "developer",
+                    text = _characterDirector.BuildDeveloperRefresh(direction),
+                },
+                new
+                {
+                    role = "developer",
+                    text = BuildTelemetryContext(),
+                },
+                new
+                {
+                    role = "developer",
+                    text = cachedGuidance
+                        ?? "Private realtime guidance is refreshing in the background.",
+                },
+                new
+                {
+                    role = "developer",
+                    text =
+                        "Private continuity: the audio transport reconnected "
+                        + "after a brief interruption. Do not greet, apologize, "
+                        + "or mention the reconnection. Continue the next traveler "
+                        + "utterance normally from the existing conversation.",
+                },
+            };
+
+            async Task StartRealtimeAsync(string? voice)
+            {
+                await client.RequestAsync(
+                    "thread/realtime/start",
+                    new
+                    {
+                        threadId,
+                        outputModality = "audio",
+                        version = _settings.OwnedVoiceRealtimeVersion,
+                        voice,
+                        includeStartupContext = false,
+                        initialItems,
+                        clientManagedHandoffs = true,
+                        codexResponsesAsItems = false,
+                        codexResponseHandoffMode = "commentary",
+                        flushTranscriptTailOnSessionEnd = true,
+                        transport = new
+                        {
+                            type = "webrtc",
+                            sdp = offer,
+                        },
+                        prompt = _characterDirector.SessionPrompt,
+                    },
+                    cancellation.Token);
+            }
+
+            try
+            {
+                await StartRealtimeAsync(_settings.OwnedVoiceRealtimeVoice);
+            }
+            catch (Exception exception) when (
+                _settings.OwnedVoiceRealtimeVoice.Equals(
+                    "sol",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                _log.Warning(
+                    "Realtime voice 'sol' is unavailable during staged recovery; "
+                    + $"retrying with the account default voice: {exception.Message}");
+                await StartRealtimeAsync(null);
+            }
+
+            var answer = await _remoteSdp.Task.WaitAsync(
+                TimeSpan.FromSeconds(30),
+                cancellation.Token);
+            await bridge.ApplyAnswerAsync(answer, cancellation.Token);
+            await bridge.WaitForConnectionAsync(cancellation.Token);
+            await bridge.SetOutputMutedAsync(false, cancellation.Token);
+            Interlocked.Exchange(ref _realtimeOutputMuted, 0);
+            Interlocked.Exchange(ref _voiceOutputActive, 0);
+            _voiceFloor.Reset();
+            _groundedSpeechInputGate.End();
+            _realtimeTranscriptWatchdog.Reset();
+            _realtimeSpeechContextCoalescer.Reset();
+            _realtimeLatencyTracker.Reset();
+            _pendingSpeechRequests.Clear();
+            lock (_stateGate)
+            {
+                _status = _status with
+                {
+                    Running = true,
+                    Starting = false,
+                    ThreadId = threadId,
+                    LastError = null,
+                };
+            }
+
+            _sessionTelemetry.RecordGroundedStage(
+                "realtime",
+                "transport-restart",
+                stopwatch.Elapsed);
+            _sessionTelemetry.RecordLifecycle(
+                new OwnedVoiceLifecycleEvent(
+                    DateTimeOffset.UtcNow,
+                    "realtime.transport-restart-completed",
+                    Reason: "preserved-app-server-and-grounded-thread",
+                    ElapsedMilliseconds: stopwatch.Elapsed.TotalMilliseconds));
+            _log.Info(
+                "Realtime Voice transport restarted on the existing app-server "
+                + $"and grounded thread in {stopwatch.Elapsed.TotalSeconds:F1}s.");
+            return true;
+        }
+        catch (Exception exception)
+        {
+            _sessionTelemetry.RecordLifecycle(
+                new OwnedVoiceLifecycleEvent(
+                    DateTimeOffset.UtcNow,
+                    "realtime.transport-restart-failed",
+                    Reason: exception.Message,
+                    ElapsedMilliseconds: stopwatch.Elapsed.TotalMilliseconds));
+            _log.Warning(
+                "Staged realtime transport recovery failed; full Voice recovery "
+                + $"will be used: {exception.Message}");
+            return false;
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _transportRestartInProgress, 0);
         }
     }
 
@@ -4951,17 +5429,22 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         DateTimeOffset? evidenceTimestamp = null,
         bool includeIdentityEvidence = true)
     {
+        var loopAwareness = _telemetry?.GetCurrentPlayerProgress();
+        var includeLoopState =
+            LoopAwarenessContextFormatter.IsUnlocked(loopAwareness);
         string context;
         if (evidenceTimestamp is not null && _telemetry is not null)
         {
             context = _telemetry.BuildContextForEvidence(
                 evidenceTimestamp.Value,
-                includeIdentityEvidence: includeIdentityEvidence);
+                includeIdentityEvidence: includeIdentityEvidence,
+                includeLoopState: includeLoopState);
         }
         else
         {
             context = _telemetry?.BuildContext(
-                includeIdentityEvidence: includeIdentityEvidence)
+                includeIdentityEvidence: includeIdentityEvidence,
+                includeLoopState: includeLoopState)
                 ?? BuildUnavailableTelemetryContext();
         }
 
@@ -4969,7 +5452,17 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             + Environment.NewLine
             + Environment.NewLine
             + LoopAwarenessContextFormatter.Format(
-                _telemetry?.GetCurrentPlayerProgress());
+                loopAwareness)
+            + Environment.NewLine
+            + Environment.NewLine
+            + """
+              [IMMEDIATE REALTIME RESPONSE RULE]
+              Never speak, quote, recite, or paraphrase any portion of the traveler's
+              incoming transcript before answering. Start with Mica's new reaction,
+              answer, inference, disagreement, or proposed experiment. The traveler
+              already heard their own words.
+              [/IMMEDIATE REALTIME RESPONSE RULE]
+              """;
     }
 
     private static string BuildUnavailableTelemetryContext() =>
@@ -4986,6 +5479,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         object? sender,
         TelemetryEvent telemetryEvent)
     {
+        _realtimeGuidanceCache.Invalidate();
+        _ = RefreshRealtimeGuidanceCacheAsync();
         _ = PushTelemetryContextAsync(
             $"event:{telemetryEvent.Type}",
             telemetryEvent.EventId);
@@ -4999,6 +5494,27 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     {
         if (_telemetry is null || !_settings.TelemetryEnabled)
         {
+            return;
+        }
+
+        var startedAt = DateTimeOffset.UtcNow;
+        var stopwatch = Stopwatch.StartNew();
+        var speechContext = reason is
+            "local-traveler-speech" or "traveler-speech";
+        var correlationId = speechContext
+            ? _realtimeLatencyTracker.CurrentCorrelationId(startedAt)
+            : null;
+        if (!_realtimeSpeechContextCoalescer.ShouldAppend(
+                reason,
+                startedAt))
+        {
+            _sessionTelemetry.RecordLifecycle(
+                new OwnedVoiceLifecycleEvent(
+                    startedAt,
+                    "telemetry.speech-context-coalesced",
+                    Owner: VoiceFloorOwner.Traveler.ToString(),
+                    Reason: reason,
+                    CorrelationId: correlationId));
             return;
         }
 
@@ -5018,6 +5534,16 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
         try
         {
+            _sessionTelemetry.RecordLifecycle(
+                new OwnedVoiceLifecycleEvent(
+                    DateTimeOffset.UtcNow,
+                    "telemetry.context-gate-acquired",
+                    Owner: speechContext
+                        ? VoiceFloorOwner.Traveler.ToString()
+                        : null,
+                    Reason: reason,
+                    ElapsedMilliseconds: stopwatch.Elapsed.TotalMilliseconds,
+                    CorrelationId: correlationId));
             var client = _client;
             var threadId = _threadId;
             var snapshot = _telemetry.GetCurrentGameState();
@@ -5041,47 +5567,69 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             var pendingDiscoveryEventIds =
                 _telemetry.GetPendingDiscoveryEventIds();
             var context = BuildTelemetryContext();
+            var guidanceKey = BuildRealtimeGuidanceCacheKey();
+            var realtimeGuidance = _realtimeGuidanceCache.Get(
+                guidanceKey,
+                DateTimeOffset.UtcNow,
+                out var guidanceRefreshRequired);
+            if (guidanceRefreshRequired)
+            {
+                _ = RefreshRealtimeGuidanceCacheAsync();
+            }
+            var guidanceForAppend = SelectRealtimeGuidanceForAppend(
+                realtimeGuidance ?? "",
+                DateTimeOffset.UtcNow);
+            var combinedContext = string.IsNullOrEmpty(guidanceForAppend)
+                ? context
+                : context
+                    + Environment.NewLine
+                    + Environment.NewLine
+                    + guidanceForAppend;
 
+            _sessionTelemetry.RecordLifecycle(
+                new OwnedVoiceLifecycleEvent(
+                    DateTimeOffset.UtcNow,
+                    "telemetry.context-append-started",
+                    Owner: speechContext
+                        ? VoiceFloorOwner.Traveler.ToString()
+                        : null,
+                    Reason: reason,
+                    PromptCharacters: combinedContext.Length,
+                    ElapsedMilliseconds: stopwatch.Elapsed.TotalMilliseconds,
+                    CorrelationId: correlationId));
             await client.RequestAsync(
                 "thread/realtime/appendText",
                 new
                 {
                     threadId,
                     role = "developer",
-                    text = context,
+                    text = combinedContext,
                 },
                 CancellationToken.None);
+            stopwatch.Stop();
+            _sessionTelemetry.RecordGroundedStage(
+                "realtime",
+                "context-append",
+                stopwatch.Elapsed);
+            _sessionTelemetry.RecordLifecycle(
+                new OwnedVoiceLifecycleEvent(
+                    DateTimeOffset.UtcNow,
+                    "telemetry.context-append-acknowledged",
+                    Owner: speechContext
+                        ? VoiceFloorOwner.Traveler.ToString()
+                        : null,
+                    Reason: reason,
+                    PromptCharacters: combinedContext.Length,
+                    ElapsedMilliseconds: stopwatch.Elapsed.TotalMilliseconds,
+                    CorrelationId: correlationId));
             _telemetry.AcknowledgeDiscoveryEvents(pendingDiscoveryEventIds);
             Interlocked.Exchange(
                 ref _lastTelemetryContextSequence,
                 snapshot.Sequence);
             _lastTelemetryContextEventId = telemetryEventId;
             _log.Info(
-                $"Fresh Outer Wilds telemetry context appended for {reason} "
+                $"One coalesced Outer Wilds context appended for {reason} "
                 + $"at sequence {snapshot.Sequence}.");
-
-            // Do not let optional lore retrieval block a speech-onset refresh.
-            _telemetryContextGate.Release();
-            gateEntered = false;
-
-            var realtimeGuidance =
-                await BuildRealtimeGuidanceContextAsync(
-                    _runCancellation?.Token ?? CancellationToken.None);
-            var guidanceForAppend = SelectRealtimeGuidanceForAppend(
-                realtimeGuidance,
-                DateTimeOffset.UtcNow);
-            if (!string.IsNullOrEmpty(guidanceForAppend))
-            {
-                await client.RequestAsync(
-                    "thread/realtime/appendText",
-                    new
-                    {
-                        threadId,
-                        role = "developer",
-                        text = guidanceForAppend,
-                    },
-                    CancellationToken.None);
-            }
         }
         catch (Exception exception)
         {
@@ -5114,6 +5662,80 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             BuildRealtimeGuidanceQuery(),
             BuildRealtimeLocationQuery(),
             BuildRealtimeLoreScope());
+    }
+
+    private string BuildRealtimeGuidanceCacheKey()
+    {
+        static string FileVersion(string path)
+        {
+            try
+            {
+                var file = new FileInfo(path);
+                return file.Exists
+                    ? $"{file.Length}:{file.LastWriteTimeUtc.Ticks}"
+                    : "missing";
+            }
+            catch (IOException)
+            {
+                return "unavailable";
+            }
+        }
+
+        return string.Join(
+            "|",
+            _paths.ActiveProfileKey,
+            BuildRealtimeLocationQuery() ?? "unknown-location",
+            BuildRealtimeLoreScope(),
+            FileVersion(_paths.ProgressReadFile),
+            FileVersion(_paths.JournalReadFile));
+    }
+
+    private async Task RefreshRealtimeGuidanceCacheAsync()
+    {
+        if (!await _realtimeGuidanceRefreshGate.WaitAsync(0))
+        {
+            return;
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            var cancellationToken =
+                _runCancellation?.Token ?? CancellationToken.None;
+            var key = BuildRealtimeGuidanceCacheKey();
+            var guidance =
+                await BuildRealtimeGuidanceContextAsync(cancellationToken);
+            _realtimeGuidanceCache.Store(
+                key,
+                guidance,
+                DateTimeOffset.UtcNow);
+            _sessionTelemetry.RecordGroundedStage(
+                "realtime",
+                "guidance-refresh",
+                stopwatch.Elapsed);
+            _sessionTelemetry.RecordLifecycle(
+                new OwnedVoiceLifecycleEvent(
+                    DateTimeOffset.UtcNow,
+                    "telemetry.guidance-cache-refreshed",
+                    ElapsedMilliseconds: stopwatch.Elapsed.TotalMilliseconds,
+                    PromptCharacters: guidance.Length));
+        }
+        catch (OperationCanceledException) when (
+            _runCancellation?.IsCancellationRequested != false)
+        {
+        }
+        catch (Exception exception)
+        {
+            _log.WarningRateLimited(
+                "realtime-guidance-cache",
+                "Could not refresh cached realtime guidance: "
+                    + exception.Message,
+                TimeSpan.FromSeconds(15));
+        }
+        finally
+        {
+            _realtimeGuidanceRefreshGate.Release();
+        }
     }
 
     private string? SelectRealtimeGuidanceForAppend(
@@ -5534,6 +6156,9 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         _voiceFloor.Reset();
         _localSpeechOnsetDetector.Reset();
         _realtimeTranscriptWatchdog.Reset();
+        _realtimeSpeechContextCoalescer.Reset();
+        _realtimeLatencyTracker.Reset();
+        _realtimeGuidanceCache.Reset();
         _staleSpeechDrainTracker.Reset();
         _transcriptCoalescer.Reset();
         Interlocked.Exchange(ref _groundedTurnInProgress, 0);
@@ -5549,12 +6174,16 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         Interlocked.Exchange(ref _assistantTranscriptCount, 0);
         Interlocked.Exchange(ref _travelerSpeaking, 0);
         Interlocked.Exchange(ref _realtimeAudioSequence, 0);
+        Interlocked.Exchange(ref _realtimeInputBytesForwarded, 0);
+        Interlocked.Exchange(ref _realtimeOutputMuted, 0);
         Interlocked.Exchange(ref _currentAudioId, null);
+        _pendingSpeechRequests.Clear();
         _currentAudioStartedAt = default;
         _heartbeatBlockedReason = null;
         Interlocked.Exchange(ref _latencyBridgeInProgress, 0);
         Interlocked.Exchange(ref _captureOutageActive, 0);
         Interlocked.Exchange(ref _startupGreetingPending, 0);
+        Interlocked.Exchange(ref _awaitingTravelerName, 0);
         Interlocked.Exchange(ref _consecutiveLowConfidenceHeartbeats, 0);
         Interlocked.Exchange(ref _investigationInProgress, 0);
         Interlocked.Exchange(ref _durableInvestigationFrame, null);

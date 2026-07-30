@@ -13,7 +13,8 @@ public static class GameStateContextFormatter
         TimeSpan staleAfter,
         DateTimeOffset now,
         DateTimeOffset? evidenceTimestamp = null,
-        bool includeIdentityEvidence = true)
+        bool includeIdentityEvidence = true,
+        bool includeLoopState = true)
     {
         var builder = new StringBuilder();
         builder.AppendLine("[OUTER WILDS LIVE TELEMETRY — private objective state]");
@@ -34,7 +35,7 @@ public static class GameStateContextFormatter
         if (snapshot is null)
         {
             builder.AppendLine("Status: unavailable; do not infer current state from old context.");
-            AppendEvents(builder, events, now);
+            AppendEvents(builder, events, now, includeLoopState);
             builder.AppendLine("[/OUTER WILDS LIVE TELEMETRY]");
             return builder.ToString().TrimEnd();
         }
@@ -62,7 +63,10 @@ public static class GameStateContextFormatter
         }
 
         AppendValue(builder, "Scene", snapshot.Game?.Scene);
-        AppendLoop(builder, snapshot.Loop);
+        if (includeLoopState)
+        {
+            AppendLoop(builder, snapshot.Loop);
+        }
         AppendLocation(builder, snapshot.Location);
         AppendPlayer(builder, snapshot.Player);
         AppendValue(
@@ -91,7 +95,7 @@ public static class GameStateContextFormatter
             "Dream World",
             snapshot.Location?.InDreamWorld is true ? "yes" : null);
 
-        AppendEvents(builder, events, now);
+        AppendEvents(builder, events, now, includeLoopState);
         builder.Append("[/OUTER WILDS LIVE TELEMETRY]");
         return builder.ToString();
     }
@@ -99,12 +103,16 @@ public static class GameStateContextFormatter
     private static void AppendEvents(
         StringBuilder builder,
         IReadOnlyList<TelemetryEvent> events,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool includeLoopState)
     {
         builder.AppendLine();
         builder.AppendLine("[RECENT IMPORTANT GAME EVENTS]");
         var recent = events
             .Where(IsWorthSurfacing)
+            .Where(item =>
+                includeLoopState
+                || !IsLoopRevealingEvent(item))
             .TakeLast(20)
             .ToArray();
         if (recent.Length == 0)
@@ -469,6 +477,14 @@ public static class GameStateContextFormatter
                 out var previousHealthProperty)
             && previousHealthProperty.TryGetDouble(out var previousHealth)
             && previousHealth - health >= 20;
+    }
+
+    private static bool IsLoopRevealingEvent(TelemetryEvent telemetryEvent)
+    {
+        var type = telemetryEvent.Type.ToUpperInvariant();
+        return type.Contains("LOOP", StringComparison.Ordinal)
+            || type.Contains("RESET", StringComparison.Ordinal)
+            || type is "PLAYER_DIED";
     }
 
     private static string Humanize(string value) =>

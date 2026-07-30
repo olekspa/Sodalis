@@ -22,6 +22,17 @@ public sealed class GroundedSpeechInputGate
     private DateTimeOffset? _lastVoiceAt;
     private int _generation;
 
+    public bool Active
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _active;
+            }
+        }
+    }
+
     public int Begin(
         bool allowBargeIn = true,
         bool endOnOutputCompletion = true,

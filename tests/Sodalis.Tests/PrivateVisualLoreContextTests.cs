@@ -58,6 +58,7 @@ public sealed class PrivateVisualLoreContextTests
         var progress = new ExpeditionProgress
         {
             CampaignState = "Base game complete; investigating the Stranger.",
+            GameProgress = ProgressAfterFirstReset(),
             Discoveries =
             [
                 new DiscoveryRecord(
@@ -104,6 +105,7 @@ public sealed class PrivateVisualLoreContextTests
         var context = new PrivateVisualLoreContext(Corpus);
         var progress = new ExpeditionProgress
         {
+            GameProgress = ProgressAfterFirstReset(),
             Discoveries =
             [
                 new DiscoveryRecord(
@@ -195,6 +197,7 @@ public sealed class PrivateVisualLoreContextTests
         var progress = new ExpeditionProgress
         {
             CampaignState = "Base game complete; investigating the Stranger.",
+            GameProgress = ProgressAfterFirstReset(),
             Discoveries =
             [
                 new DiscoveryRecord(
@@ -256,6 +259,7 @@ public sealed class PrivateVisualLoreContextTests
             new ExpeditionProgress
             {
                 CampaignState = "Investigating Echoes of the Eye.",
+                GameProgress = ProgressAfterFirstReset(),
             },
             new ExpeditionJournalBriefing(0, [], []),
             "artifact signal",
@@ -292,6 +296,7 @@ public sealed class PrivateVisualLoreContextTests
             new ExpeditionProgress
             {
                 CampaignState = "Investigating Echoes of the Eye.",
+                GameProgress = ProgressAfterFirstReset(),
             },
             new ExpeditionJournalBriefing(
                 2,
@@ -324,6 +329,7 @@ public sealed class PrivateVisualLoreContextTests
             new ExpeditionProgress
             {
                 CampaignState = "Investigating Echoes of the Eye.",
+                GameProgress = ProgressAfterFirstReset(),
             },
             new ExpeditionJournalBriefing(0, [], []),
             "Cinder Isles tower",
@@ -351,7 +357,10 @@ public sealed class PrivateVisualLoreContextTests
         var context = new PrivateVisualLoreContext(mixedCorpus);
 
         var guidance = context.BuildRealtimeGuidanceContext(
-            new ExpeditionProgress(),
+            new ExpeditionProgress
+            {
+                GameProgress = ProgressAfterFirstReset(),
+            },
             new ExpeditionJournalBriefing(0, [], []),
             "Timber Hearth village Stranger ring",
             "Timber Hearth village",
@@ -378,7 +387,10 @@ public sealed class PrivateVisualLoreContextTests
         var context = new PrivateVisualLoreContext(mixedCorpus);
 
         var guidance = context.BuildRealtimeGuidanceContext(
-            new ExpeditionProgress(),
+            new ExpeditionProgress
+            {
+                GameProgress = ProgressAfterFirstReset(),
+            },
             new ExpeditionJournalBriefing(0, [], []),
             "Timber Hearth geysers Stranger river",
             retrievalScope: LoreRetrievalScope.Mixed);
@@ -387,4 +399,79 @@ public sealed class PrivateVisualLoreContextTests
         Assert.Contains("TIMBER HEARTH", guidance);
         Assert.Contains("THE STRANGER", guidance);
     }
+
+    [Fact]
+    public void FirstExpeditionDoesNotRetrievePrivateWalkthroughKnowledge()
+    {
+        var context = new PrivateVisualLoreContext(Corpus);
+        var progress = new ExpeditionProgress
+        {
+            GameProgress = new AuthoritativeGameProgress
+            {
+                LoopCount = 1,
+                FullTimeLoops = 0,
+            },
+        };
+
+        var guidance = context.BuildRealtimeGuidanceContext(
+            progress,
+            new ExpeditionJournalBriefing(0, [], []),
+            "The Stranger Forbidden Archive",
+            "The Stranger");
+
+        Assert.Contains("FIRST-EXPEDITION HARD LOCK", guidance);
+        Assert.Contains("no reset has completed", guidance);
+        Assert.DoesNotContain("hidden route that must never", guidance);
+        Assert.DoesNotContain("A hidden ring world", guidance);
+        Assert.Contains("No focused excerpt matched", guidance);
+    }
+
+    [Fact]
+    public void ContaminatedUnrevealedFactsNeverEnterDisclosureContext()
+    {
+        var context = new PrivateVisualLoreContext(Corpus);
+        var progress = new ExpeditionProgress
+        {
+            GameProgress = new AuthoritativeGameProgress
+            {
+                LoopCount = 1,
+                FullTimeLoops = 0,
+                ShipLogFacts =
+                [
+                    new GameProgressFact(
+                        "SECRET",
+                        "ENDGAME",
+                        "The hidden endgame solution.",
+                        false,
+                        -1),
+                    new GameProgressFact(
+                        "VISIBLE",
+                        "VILLAGE",
+                        "The village has a launch tower.",
+                        false,
+                        0),
+                ],
+            },
+        };
+
+        var grounding = context.BuildTurnGroundingContext(
+            progress,
+            frameAttached: true);
+        var guidance = context.BuildRealtimeGuidanceContext(
+            progress,
+            new ExpeditionJournalBriefing(0, [], []),
+            "hidden endgame solution");
+
+        Assert.Contains("FIRST-EXPEDITION HARD LOCK", grounding);
+        Assert.Contains("The village has a launch tower", grounding);
+        Assert.DoesNotContain("The hidden endgame solution", grounding);
+        Assert.DoesNotContain("The hidden endgame solution", guidance);
+    }
+
+    private static AuthoritativeGameProgress ProgressAfterFirstReset() =>
+        new()
+        {
+            LoopCount = 2,
+            FullTimeLoops = 1,
+        };
 }

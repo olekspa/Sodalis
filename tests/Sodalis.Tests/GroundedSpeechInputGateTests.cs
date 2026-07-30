@@ -22,6 +22,19 @@ public sealed class GroundedSpeechInputGateTests
     }
 
     [Fact]
+    public void ActiveReflectsProtectionLifecycle()
+    {
+        var gate = new GroundedSpeechInputGate();
+
+        Assert.False(gate.Active);
+        gate.Begin(allowBargeIn: false);
+        Assert.True(gate.Active);
+        gate.ObserveOutputActivity(active: true);
+        gate.ObserveOutputActivity(active: false);
+        Assert.False(gate.Active);
+    }
+
+    [Fact]
     public void BriefNoiseIsDiscardedWhileGroundedSpeechOwnsTheFloor()
     {
         var gate = new GroundedSpeechInputGate();

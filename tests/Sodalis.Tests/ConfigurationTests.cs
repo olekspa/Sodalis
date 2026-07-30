@@ -9,9 +9,9 @@ public sealed class ConfigurationTests
     {
         var settings = new AppSettings();
 
-        Assert.Equal(8, settings.OwnedVoiceHeartbeatMinimumSeconds);
-        Assert.Equal(18, settings.OwnedVoiceHeartbeatMaximumSeconds);
-        Assert.Equal(24, settings.OwnedVoiceHeartbeatHardMaximumSeconds);
+        Assert.Equal(14, settings.OwnedVoiceHeartbeatMinimumSeconds);
+        Assert.Equal(26, settings.OwnedVoiceHeartbeatMaximumSeconds);
+        Assert.Equal(36, settings.OwnedVoiceHeartbeatHardMaximumSeconds);
         Assert.Equal(1000, settings.OwnedVoiceQuietMilliseconds);
         Assert.Equal("Windows default", settings.OwnedVoicePhysicalMicrophoneContains);
         Assert.Equal(0.025, settings.OwnedVoiceMicrophoneActivityThreshold);

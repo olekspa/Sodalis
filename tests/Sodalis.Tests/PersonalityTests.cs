@@ -496,6 +496,27 @@ public sealed class PersonalityTests
     }
 
     [Fact]
+    public void TravelerNameQuestionIsAppendedWhenModelOmitsIt()
+    {
+        const string greeting = "I'm Mica. Our radio link is finally alive.";
+
+        var repaired = TravelerNameSelection.EnsureDirectQuestion(greeting);
+
+        Assert.EndsWith(TravelerNameSelection.DirectQuestion, repaired);
+        Assert.True(TravelerNameSelection.ContainsDirectQuestion(repaired));
+    }
+
+    [Fact]
+    public void ExistingTravelerNameQuestionIsNotDuplicated()
+    {
+        const string greeting = "I'm Mica. What should I call you?";
+
+        Assert.Equal(
+            greeting,
+            TravelerNameSelection.EnsureDirectQuestion(greeting));
+    }
+
+    [Fact]
     public void RecoveryTurnResumesBrieflyWithoutReplayingTheWelcome()
     {
         var director = new MicaCharacterDirector();
@@ -510,6 +531,20 @@ public sealed class PersonalityTests
         Assert.Contains("Do not recap our history", prompt);
         Assert.Contains("one natural spark", prompt);
         Assert.DoesNotContain("fireside-style hello", prompt);
+    }
+
+    [Fact]
+    public void RecoveryTurnReasksForNameWhenProfileIsStillUnnamed()
+    {
+        var director = new MicaCharacterDirector();
+
+        var prompt = director.BuildTelemetryTurnPrompt(
+            startup: true,
+            director.NextDirection(),
+            recovery: true,
+            preferredTravelerName: null);
+
+        Assert.Contains(TravelerNameSelection.DirectQuestion, prompt);
     }
 
     [Fact]

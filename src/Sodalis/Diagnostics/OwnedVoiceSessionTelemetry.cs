@@ -33,7 +33,8 @@ public sealed record OwnedVoiceLifecycleEvent(
     int? PromptCharacters = null,
     int? ImageWidth = null,
     int? ImageHeight = null,
-    long? ImageBytes = null);
+    long? ImageBytes = null,
+    string? CorrelationId = null);
 
 public sealed record OwnedVoiceSessionSummary(
     string SessionId,

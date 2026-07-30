@@ -4,7 +4,7 @@ public static class LoopAwarenessContextFormatter
 {
     public static bool IsUnlocked(TelemetryPlayerProgress? progress) =>
         progress?.SaveLoaded is true
-        && (progress.LoopCount is > 0 || progress.FullTimeLoops is > 0);
+        && (progress.LoopCount is > 1 || progress.FullTimeLoops is > 0);
 
     public static string Format(TelemetryPlayerProgress? progress) =>
         IsUnlocked(progress)

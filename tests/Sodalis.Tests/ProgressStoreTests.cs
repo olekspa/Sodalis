@@ -137,6 +137,41 @@ public sealed class ProgressStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task SyncExcludesUnrevealedShipLogDatabaseFacts()
+    {
+        Directory.CreateDirectory(_temporaryDirectory);
+        var paths = new AppPaths(_temporaryDirectory, _temporaryDirectory);
+        var profile = new string('f', 64);
+        paths.SetActiveProfile(profile, "Fresh");
+        var store = new ExpeditionProgressStore(paths);
+        var telemetry = Progress(profile, "Fresh", "VISIBLE") with
+        {
+            ShipLogFacts =
+            [
+                new TelemetryShipLogFact(
+                    "VISIBLE",
+                    "VILLAGE",
+                    "A fact revealed on this save.",
+                    false,
+                    0),
+                new TelemetryShipLogFact(
+                    "HIDDEN",
+                    "ASH_TWIN_PROJECT",
+                    "An unrevealed database fact.",
+                    false,
+                    -1),
+            ],
+        };
+
+        await store.SyncGameProgressAsync(telemetry);
+        var progress = await store.LoadAsync();
+
+        Assert.Equal(
+            "VISIBLE",
+            Assert.Single(progress.GameProgress.ShipLogFacts).FactId);
+    }
+
+    [Fact]
     public async Task MemoryWritesRequireResolvedProfile()
     {
         Directory.CreateDirectory(_temporaryDirectory);

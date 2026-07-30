@@ -22,9 +22,9 @@ public sealed class AppSettings
     public int DeliveredFrameTtlMinutes { get; init; } = 360;
     public int SessionSummaryRetentionCount { get; init; } = 50;
     public string OwnedVoicePhysicalMicrophoneContains { get; init; } = "Windows default";
-    public int OwnedVoiceHeartbeatMinimumSeconds { get; init; } = 8;
-    public int OwnedVoiceHeartbeatMaximumSeconds { get; init; } = 18;
-    public int OwnedVoiceHeartbeatHardMaximumSeconds { get; init; } = 24;
+    public int OwnedVoiceHeartbeatMinimumSeconds { get; init; } = 14;
+    public int OwnedVoiceHeartbeatMaximumSeconds { get; init; } = 26;
+    public int OwnedVoiceHeartbeatHardMaximumSeconds { get; init; } = 36;
     public int OwnedVoiceQuietMilliseconds { get; init; } = 1000;
     public int OwnedVoiceActiveConversationWindowSeconds { get; init; } = 45;
     public int OwnedVoiceActiveConversationUtterances { get; init; } = 3;

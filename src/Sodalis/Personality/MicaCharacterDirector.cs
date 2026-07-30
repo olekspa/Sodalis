@@ -218,8 +218,16 @@ public sealed class MicaCharacterDirector
     {
         if (recovery)
         {
+            var nameRecoveryDirective = string.IsNullOrWhiteSpace(
+                preferredTravelerName)
+                ? $"""
+
+                This profile is still unnamed. End with this direct question, word for word: "{TravelerNameSelection.DirectQuestion}" Do not ask any other question.
+                """
+                : "";
             return $"""
                 The live radio connection has just recovered during the same expedition. This is continuity, not a new expedition and not a welcome-back ceremony. Resume our active thought in 18 to 40 useful words. Use the newest telemetry and the most recent open thread to name one immediate thing worth doing or wondering about. Do not recap our history, restart the relationship, list discoveries, mention a disconnect, apologize, or ask where the traveler wants to go.
+                {nameRecoveryDirective}
 
                 Sound brightly relieved and eager to be beside the traveler again, with one natural spark such as “oh!”, “hah!”, “wait—”, a quick self-correction, or a breath of wonder when it fits. Never stack reactions or turn the line into a performance. Scene stance: {direction.EmotionalRegister}. Optional texture: {BuildOptionalTexture(direction)}
 

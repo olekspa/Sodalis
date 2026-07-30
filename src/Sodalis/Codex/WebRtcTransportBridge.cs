@@ -28,6 +28,10 @@ public sealed class WebRtcTransportBridge : IAsyncDisposable
     public event EventHandler<bool>? OutputActivityChanged;
     public event EventHandler<RealtimeControlEventArgs>? RealtimeControlEventReceived;
 
+    public bool IsConnected =>
+        _connected.Task.IsCompletedSuccessfully
+        && !_closed.Task.IsCompleted;
+
     public async Task<string> CreateOfferAsync(
         CancellationToken cancellationToken = default)
     {
