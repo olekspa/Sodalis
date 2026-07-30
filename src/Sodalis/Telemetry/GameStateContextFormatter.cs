@@ -27,6 +27,9 @@ public static class GameStateContextFormatter
         builder.AppendLine(
             "Area names are private positioning aids, not proof that the traveler "
             + "has discovered or named an unresolved place.");
+        builder.AppendLine(
+            "For questions about the loop clock, use the exact fresh elapsed and "
+            + "remaining values below; never estimate them from conversation.");
 
         if (snapshot is null)
         {
@@ -135,7 +138,7 @@ public static class GameStateContextFormatter
         var remaining = FormatDuration(loop.RemainingSeconds);
         AppendValue(
             builder,
-            "Loop",
+            "Current loop timer",
             $"#{loop.Number?.ToString(CultureInfo.InvariantCulture) ?? "?"}; "
             + $"{elapsed} elapsed; {remaining} remaining"
             + (loop.EndTimesStarted is true ? "; End Times underway" : "")

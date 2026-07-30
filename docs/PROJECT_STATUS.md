@@ -1,5 +1,24 @@
 # Sodalis project guide and status
 
+## July 29 profile-safe loop awareness and realtime clock
+
+Mica's loop knowledge is now gated by the loaded Outer Wilds save. During the
+first-ever loop, a private high-priority context explicitly forbids knowledge or
+foreshadowing of loops, resets, repeated deaths, future attempts, or the statue's
+memory effect. The first reset increments the save's loop counter and unlocks
+Mica's shared-loop continuity. Missing or unloaded progress fails safely to the
+unaware state, and the lock overrides older journals, memories, and lore.
+
+Every grounded and realtime telemetry injection now labels the exact current
+loop clock in `MM:SS` elapsed and remaining form. On traveler speech, core
+telemetry and loop-awareness context are force-appended before slower optional
+lore guidance, so timer answers no longer depend on `investigate`.
+
+The one-time first-contact greeting explains that Mica's homemade receiver
+connects to the traveler's suit radio, camera, and sensors, allowing Mica to hear
+and speak with the traveler and share their view. It does not reveal the later
+statue-memory explanation while loop awareness remains locked.
+
 ## July 29 startup continuity, setup recovery, and telemetry relevance
 
 Expedition startup now treats active-profile synchronization as a hard barrier.
@@ -29,7 +48,7 @@ when both executable paths are valid. Steam and Epic discovery remain
 fallbacks. Invalid saved paths reopen setup, and file-picker failures are shown
 inside the wizard rather than crashing the tray.
 
-The current Debug and Release suites pass 260 tests. The corrected self-contained
+The current Release suite passes 310 tests. The corrected self-contained
 artifact is published at `artifacts\sodalis\Sodalis.exe`; live gameplay
 acceptance of the new greeting and cockpit suppression remains pending.
 

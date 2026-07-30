@@ -3062,7 +3062,10 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 _realtimeTranscriptWatchdog.ObserveServerSpeechOrTranscript();
                 Interlocked.Exchange(ref _travelerSpeaking, 1);
                 ResetProvisionalUserTranscript();
-                _ = PushTelemetryContextAsync("traveler-speech");
+                _ = PushTelemetryContextAsync(
+                    "traveler-speech",
+                    forceAppend: true,
+                    waitForGate: true);
                 _voiceFloor.TryAcquire(
                     VoiceFloorOwner.Traveler,
                     eventId ?? $"speech-{now.ToUnixTimeMilliseconds()}",
@@ -4948,16 +4951,25 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         DateTimeOffset? evidenceTimestamp = null,
         bool includeIdentityEvidence = true)
     {
+        string context;
         if (evidenceTimestamp is not null && _telemetry is not null)
         {
-            return _telemetry.BuildContextForEvidence(
+            context = _telemetry.BuildContextForEvidence(
                 evidenceTimestamp.Value,
                 includeIdentityEvidence: includeIdentityEvidence);
         }
+        else
+        {
+            context = _telemetry?.BuildContext(
+                includeIdentityEvidence: includeIdentityEvidence)
+                ?? BuildUnavailableTelemetryContext();
+        }
 
-        return _telemetry?.BuildContext(
-            includeIdentityEvidence: includeIdentityEvidence)
-            ?? BuildUnavailableTelemetryContext();
+        return context
+            + Environment.NewLine
+            + Environment.NewLine
+            + LoopAwarenessContextFormatter.Format(
+                _telemetry?.GetCurrentPlayerProgress());
     }
 
     private static string BuildUnavailableTelemetryContext() =>
@@ -5028,19 +5040,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
             var pendingDiscoveryEventIds =
                 _telemetry.GetPendingDiscoveryEventIds();
-            var realtimeGuidance =
-                await BuildRealtimeGuidanceContextAsync(
-                    _runCancellation?.Token ?? CancellationToken.None);
-            var guidanceForAppend = SelectRealtimeGuidanceForAppend(
-                realtimeGuidance,
-                DateTimeOffset.UtcNow);
-            var context = _telemetry.BuildContext();
-            if (!string.IsNullOrEmpty(guidanceForAppend))
-            {
-                context += Environment.NewLine
-                    + Environment.NewLine
-                    + guidanceForAppend;
-            }
+            var context = BuildTelemetryContext();
 
             await client.RequestAsync(
                 "thread/realtime/appendText",
@@ -5059,6 +5059,29 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             _log.Info(
                 $"Fresh Outer Wilds telemetry context appended for {reason} "
                 + $"at sequence {snapshot.Sequence}.");
+
+            // Do not let optional lore retrieval block a speech-onset refresh.
+            _telemetryContextGate.Release();
+            gateEntered = false;
+
+            var realtimeGuidance =
+                await BuildRealtimeGuidanceContextAsync(
+                    _runCancellation?.Token ?? CancellationToken.None);
+            var guidanceForAppend = SelectRealtimeGuidanceForAppend(
+                realtimeGuidance,
+                DateTimeOffset.UtcNow);
+            if (!string.IsNullOrEmpty(guidanceForAppend))
+            {
+                await client.RequestAsync(
+                    "thread/realtime/appendText",
+                    new
+                    {
+                        threadId,
+                        role = "developer",
+                        text = guidanceForAppend,
+                    },
+                    CancellationToken.None);
+            }
         }
         catch (Exception exception)
         {
@@ -5069,7 +5092,10 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         }
         finally
         {
-            _telemetryContextGate.Release();
+            if (gateEntered)
+            {
+                _telemetryContextGate.Release();
+            }
         }
     }
 

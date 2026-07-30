@@ -228,6 +228,8 @@ public sealed class PersonalityTests
         Assert.Contains("most turns do not need a conspicuous vocal flourish", prompt);
         Assert.Contains("interested in the traveler", director.CodexDeveloperInstructions);
         Assert.Contains("Fresh telemetry is authoritative", prompt);
+        Assert.Contains("MICA LOOP AWARENESS", prompt);
+        Assert.Contains("suit camera, and instrument sensors", prompt);
         Assert.Contains("live conversational voice", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("directly and immediately", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("laugh when it is genuinely funny", prompt);
@@ -244,6 +246,21 @@ public sealed class PersonalityTests
             director.BuildTelemetryTurnPrompt(
                 false,
                 director.NextDirection()));
+    }
+
+    [Fact]
+    public void FirstMeetingExplainsTheImmersiveReceiverWithoutLoopSpoilers()
+    {
+        var director = new MicaCharacterDirector();
+        var prompt = director.BuildTelemetryTurnPrompt(
+            startup: true,
+            director.NextDirection(),
+            preferredTravelerName: null);
+
+        Assert.Contains("lets you hear and speak with them", prompt);
+        Assert.Contains("suit camera and sensors", prompt);
+        Assert.DoesNotContain("statue", prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("loop", prompt, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

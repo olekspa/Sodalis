@@ -38,6 +38,10 @@ public sealed class GameStateContextFormatterTests
         Assert.DoesNotContain("Dialogue: inactive", context);
         Assert.DoesNotContain("Dream World: no", context);
         Assert.Contains("item picked up: Warp Core", context);
+        Assert.Contains(
+            "Current loop timer: #8; 05:15 elapsed; 16:45 remaining",
+            context);
+        Assert.Contains("never estimate them from conversation", context);
     }
 
     [Fact]
