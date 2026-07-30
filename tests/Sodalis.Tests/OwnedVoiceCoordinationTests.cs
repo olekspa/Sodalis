@@ -112,6 +112,7 @@ public sealed class OwnedVoiceCoordinationTests
     [Theory]
     [InlineData(VoiceFloorOwner.ExplicitVisual, true)]
     [InlineData(VoiceFloorOwner.Investigation, true)]
+    [InlineData(VoiceFloorOwner.CoreIntroduction, true)]
     [InlineData(VoiceFloorOwner.CommittedHeartbeat, true)]
     [InlineData(VoiceFloorOwner.Heartbeat, false)]
     [InlineData(VoiceFloorOwner.Realtime, false)]
@@ -141,6 +142,26 @@ public sealed class OwnedVoiceCoordinationTests
                 capturedAt,
                 deliveredAt,
                 maximumAge));
+        Assert.False(
+            GroundedSpeechDeliveryPolicy.RequiresEvidenceValidation(
+                VoiceFloorOwner.CoreIntroduction,
+                capturedAt,
+                deliveredAt,
+                maximumAge));
+    }
+
+    [Fact]
+    public void OnlyUnnamedStartupReceivesCoreIntroductionPriority()
+    {
+        Assert.Equal(
+            VoiceFloorOwner.CoreIntroduction,
+            StartupSpeechDeliveryPolicy.OwnerFor(null));
+        Assert.Equal(
+            VoiceFloorOwner.CoreIntroduction,
+            StartupSpeechDeliveryPolicy.OwnerFor("   "));
+        Assert.Equal(
+            VoiceFloorOwner.ExplicitVisual,
+            StartupSpeechDeliveryPolicy.OwnerFor("Hatchling"));
     }
 
     [Fact]
@@ -268,11 +289,17 @@ public sealed class OwnedVoiceCoordinationTests
             now.AddMilliseconds(5));
         Assert.True(investigation.Acquired);
         Assert.Equal(VoiceFloorOwner.ExplicitVisual, investigation.PreemptedOwner);
+        var introduction = arbiter.TryAcquire(
+            VoiceFloorOwner.CoreIntroduction,
+            "core-introduction",
+            now.AddMilliseconds(6));
+        Assert.True(introduction.Acquired);
+        Assert.Equal(VoiceFloorOwner.Investigation, introduction.PreemptedOwner);
         Assert.False(
             arbiter.TryAcquire(
                 VoiceFloorOwner.Traveler,
                 "late-realtime",
-                now.AddMilliseconds(6)).Acquired);
+                now.AddMilliseconds(7)).Acquired);
     }
 
     [Fact]

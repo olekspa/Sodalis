@@ -1158,7 +1158,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 response.Kind,
                 deliveredFrame: null,
                 startup
-                    ? VoiceFloorOwner.ExplicitVisual
+                    ? StartupSpeechDeliveryPolicy.OwnerFor(
+                        preferredTravelerName)
                     : VoiceFloorOwner.CommittedHeartbeat,
                 turnCancellation);
             if (!spoken)
@@ -1310,6 +1311,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
             var direction = _characterDirector.NextDirection();
             var progress = await progressTask;
+            var preferredTravelerName = TravelerNameSelection.From(progress);
             var journal = await journalTask;
             var frameIsUsable = !frame.IsBlack && File.Exists(frame.Path);
             var text =
@@ -1330,7 +1332,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 + Environment.NewLine
                 + _characterDirector.BuildTelemetryTurnPrompt(
                     startup,
-                    direction);
+                    direction,
+                    preferredTravelerName: preferredTravelerName);
 
             var input = new List<object>
             {
@@ -1504,7 +1507,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 response.Kind,
                 frameIsUsable ? frame : null,
                 startup
-                    ? VoiceFloorOwner.ExplicitVisual
+                    ? StartupSpeechDeliveryPolicy.OwnerFor(
+                        preferredTravelerName)
                     : VoiceFloorOwner.CommittedHeartbeat,
                 turnCancellation);
             if (!spoken)
@@ -1528,6 +1532,12 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     frame,
                     response.Text,
                     turnCancellation);
+            }
+            if (startup)
+            {
+                Interlocked.Exchange(
+                    ref _awaitingTravelerName,
+                    preferredTravelerName is null ? 1 : 0);
             }
             if (!startup)
             {
@@ -2247,6 +2257,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             var outputIdle = await WaitForVoiceOutputIdleAsync(
                 owner switch
                 {
+                    VoiceFloorOwner.CoreIntroduction => TimeSpan.FromSeconds(30),
                     VoiceFloorOwner.Investigation => TimeSpan.FromSeconds(30),
                     VoiceFloorOwner.CommittedHeartbeat => TimeSpan.FromSeconds(8),
                     VoiceFloorOwner.ExplicitVisual => TimeSpan.FromSeconds(4),
@@ -2389,7 +2400,9 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
             await webRtc.SetOutputMutedAsync(true, cancellationToken);
             speechProtectionGeneration = _groundedSpeechInputGate.Begin(
-                allowBargeIn: owner != VoiceFloorOwner.Investigation,
+                allowBargeIn:
+                    owner is not VoiceFloorOwner.Investigation
+                        and not VoiceFloorOwner.CoreIntroduction,
                 minimumBargeInHold:
                     owner == VoiceFloorOwner.CommittedHeartbeat
                         ? TimeSpan.FromMilliseconds(
@@ -4202,7 +4215,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         try
         {
             await Task.Delay(
-                owner == VoiceFloorOwner.Investigation
+                owner is VoiceFloorOwner.Investigation
+                    or VoiceFloorOwner.CoreIntroduction
                     ? TimeSpan.FromMinutes(2)
                     : TimeSpan.FromSeconds(30),
                 _runCancellation?.Token ?? CancellationToken.None);

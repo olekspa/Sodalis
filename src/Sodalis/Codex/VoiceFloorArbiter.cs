@@ -9,6 +9,7 @@ public enum VoiceFloorOwner
     CommittedHeartbeat = 4,
     ExplicitVisual = 5,
     Investigation = 6,
+    CoreIntroduction = 7,
 }
 
 public sealed record VoiceFloorDecision(

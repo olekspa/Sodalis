@@ -145,18 +145,28 @@ public static class GroundedSpeechDeliveryPolicy
     public static bool MustDeliver(VoiceFloorOwner owner) =>
         owner is VoiceFloorOwner.ExplicitVisual
             or VoiceFloorOwner.Investigation
-            or VoiceFloorOwner.CommittedHeartbeat;
+            or VoiceFloorOwner.CommittedHeartbeat
+            or VoiceFloorOwner.CoreIntroduction;
 
     public static bool RequiresEvidenceValidation(
         VoiceFloorOwner owner,
         DateTimeOffset capturedAt,
         DateTimeOffset now,
         TimeSpan maximumAge) =>
-        owner != VoiceFloorOwner.Investigation
+        owner is not VoiceFloorOwner.Investigation
+            and not VoiceFloorOwner.CoreIntroduction
         && VisualEvidenceFreshnessPolicy.IsExpired(
             capturedAt,
             now,
             maximumAge);
+}
+
+public static class StartupSpeechDeliveryPolicy
+{
+    public static VoiceFloorOwner OwnerFor(string? preferredTravelerName) =>
+        string.IsNullOrWhiteSpace(preferredTravelerName)
+            ? VoiceFloorOwner.CoreIntroduction
+            : VoiceFloorOwner.ExplicitVisual;
 }
 
 public static class VisualRecoveryMessagePolicy
