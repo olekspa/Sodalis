@@ -42,7 +42,7 @@ public sealed class PrivateVisualLoreContextTests
 
         Assert.Contains("Focused private knowledge", instructions);
         Assert.Contains("original-game or Echoes of the Eye", instructions);
-        Assert.Contains("SODALIS REALTIME GUIDANCE", instructions);
+        Assert.Contains("SODALIS CURRENT LOCATION DOSSIER", instructions);
         Assert.Contains("one spoiler-safe observation", instructions);
         Assert.DoesNotContain("FORBIDDEN ARCHIVE", instructions);
         Assert.DoesNotContain("hidden route that must never", instructions);
@@ -361,10 +361,60 @@ public sealed class PrivateVisualLoreContextTests
             "Cinder Isles tower",
             "The Stranger Hidden Gorge");
 
-        Assert.Contains("current-location lore, walkthrough solutions, and secrets", guidance);
+        Assert.Contains("SODALIS CURRENT LOCATION DOSSIER", guidance);
+        Assert.Contains("broad private coverage of this location", guidance);
         Assert.Contains("HIDDEN GORGE", guidance);
         Assert.Contains("private bridge solution", guidance);
         Assert.Contains("Keep the complete answer private", guidance);
+    }
+
+    [Fact]
+    public void RealtimeLocationDossierCarriesCompleteLocalSectionWithinBound()
+    {
+        const string locationCorpus = """
+            TIMBER HEARTH VILLAGE
+            Timber Hearth Village contains the launch tower and campfire.
+
+            Slate maintains the launch hardware and values practical experiments.
+
+            Mica builds model ships near the village launch area.
+
+            The village crater channels geyser water through its rocky floor.
+
+            Late-section local detail: the zero-g cave prepares new astronauts for repairs.
+
+            BRITTLE HOLLOW
+            Brittle Hollow has unrelated black-hole-forge history.
+            """;
+        var context = new PrivateVisualLoreContext(locationCorpus);
+
+        var guidance = context.BuildRealtimeGuidanceContext(
+            new ExpeditionProgress
+            {
+                GameProgress = ProgressAfterFirstReset(),
+            },
+            ExpeditionJournalBriefing.Empty,
+            "Timber Hearth Village launch tower Mica",
+            "Timber Hearth Village",
+            LoreRetrievalScope.BaseGameOnly);
+
+        Assert.Contains("[SODALIS CURRENT LOCATION DOSSIER]", guidance);
+        Assert.Contains("TIMBER HEARTH VILLAGE", guidance);
+        Assert.Contains("Late-section local detail", guidance);
+        Assert.Contains("zero-g cave", guidance);
+        Assert.DoesNotContain("black-hole-forge history", guidance);
+        Assert.Contains("Anti-drift boundary", guidance);
+        Assert.Contains(
+            "role, biography, relationships, and motives",
+            guidance);
+
+        var start = guidance.IndexOf(
+            "[SODALIS CURRENT LOCATION DOSSIER]",
+            StringComparison.Ordinal);
+        var end = guidance.IndexOf(
+            "[/SODALIS CURRENT LOCATION DOSSIER]",
+            StringComparison.Ordinal);
+        Assert.InRange(end - start, 1, 7500);
     }
 
     [Fact]
@@ -449,7 +499,7 @@ public sealed class PrivateVisualLoreContextTests
         Assert.Contains("no reset has completed", guidance);
         Assert.DoesNotContain("hidden route that must never", guidance);
         Assert.DoesNotContain("A hidden ring world", guidance);
-        Assert.Contains("No focused excerpt matched", guidance);
+        Assert.Contains("No location section matched", guidance);
     }
 
     [Fact]

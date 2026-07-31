@@ -47,6 +47,28 @@ public sealed class RealtimeTranscriptWatchdogTests
     }
 
     [Fact]
+    public void AssistantTranscriptActivityClearsLocalOnsetsWithoutUserVad()
+    {
+        var watchdog = new RealtimeTranscriptWatchdog();
+        var started = DateTimeOffset.Parse("2026-07-30T19:44:02Z");
+
+        for (var seconds = 0; seconds <= 24; seconds += 6)
+        {
+            ObserveSpeechWithForwardedAudio(watchdog, started, seconds);
+
+            // The backend can respond to forwarded microphone audio without
+            // emitting a user VAD or transcript event. Its assistant transcript
+            // still proves that the realtime path is responsive.
+            watchdog.ObserveServerSpeechOrTranscript();
+        }
+
+        Assert.False(watchdog.ShouldRecover(
+            started.AddSeconds(27),
+            microphoneActive: false,
+            transportConnected: true));
+    }
+
+    [Fact]
     public void DoesNotRecoverWhileTravelerIsStillSpeaking()
     {
         var watchdog = new RealtimeTranscriptWatchdog();

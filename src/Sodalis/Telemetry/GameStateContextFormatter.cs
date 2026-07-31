@@ -310,10 +310,11 @@ public static class GameStateContextFormatter
             AppendValue(
                 builder,
                 "Identity evidence",
-                $"PROBABLE: center target is an NPC whose readable name is "
-                + $"{targetName}{FormatIdentityBasis(interaction)}. Say "
-                + "\"likely\" or \"should be\" and give the supporting clue; "
-                + "do not present it as visually proven.");
+                $"PROBABLE: center target may be {targetName}"
+                + $"{FormatIdentityBasis(interaction)}, but this is not stable "
+                + "enough to identify them. Do not say the candidate name. State "
+                + "that there is no firm identification and invite the exact word "
+                + "investigate.");
             return;
         }
 
@@ -323,8 +324,9 @@ public static class GameStateContextFormatter
                 builder,
                 "Identity evidence",
                 "AMBIGUOUS: an NPC is targeted but no canonical identity was "
-                + "resolved. Use exact location and full game knowledge only "
-                + "to offer a short candidate list with one distinguishing clue.");
+                + "resolved. Do not infer a candidate from location, model "
+                + "knowledge, or lore. State that there is no firm identification "
+                + "and invite the exact word investigate.");
             return;
         }
 
@@ -350,9 +352,9 @@ public static class GameStateContextFormatter
                 "Identity evidence",
                 $"NEARBY-AMBIGUOUS: {interaction.NearbyNpcCount} NPCs are within "
                 + $"6m; the nearest is {nearbyNpcName} at "
-                + $"{interaction.NearbyNpcDistance:F1}m. Offer that name only as "
-                + "a tentative candidate and ask for one natural distinguishing "
-                + "clue. Never mention tracking or identity machinery.");
+                + $"{interaction.NearbyNpcDistance:F1}m. Do not say the candidate "
+                + "name. State that there is no firm identification and invite "
+                + "the exact word investigate. Never mention tracking machinery.");
             return;
         }
 

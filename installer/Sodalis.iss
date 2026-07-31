@@ -1,6 +1,6 @@
 #define AppName "Sodalis"
 #ifndef AppVersion
-  #define AppVersion "0.1.0-beta.32"
+  #define AppVersion "0.1.0-beta.41"
 #endif
 #ifndef SourceRoot
   #define SourceRoot ".."

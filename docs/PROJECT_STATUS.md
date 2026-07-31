@@ -61,22 +61,23 @@ when both executable paths are valid. Steam and Epic discovery remain
 fallbacks. Invalid saved paths reopen setup, and file-picker failures are shown
 inside the wizard rather than crashing the tray.
 
-The current Release suite passes 347 tests. The corrected self-contained
+The current Release suite passes 388 tests. The corrected self-contained
 artifact is published at `artifacts\sodalis\Sodalis.exe`; live gameplay
 acceptance of the new greeting and cockpit suppression remains pending.
 
 ## July 28 telemetry-first awareness and investigate-only vision
 
-Owned Voice now uses fresh OWML telemetry for startup context, every traveler
-speech onset, important game events, and quiet-floor-aware proactive turns.
-Each startup and speech-onset update also carries a bounded private DLC guidance
-packet: recent confirmed progress, open investigation threads, up to four deep
-current-location lore/walkthrough/secret excerpts, and one additional
-objective-selected excerpt. Location packets are cached in memory and duplicate
+Owned Voice now uses fresh OWML telemetry for startup context and every traveler
+speech onset. Important events invalidate the focused context cache, while
+proactive heartbeat speech is disabled.
+Each startup and speech-onset update also carries a bounded private current-location
+dossier: recent confirmed progress, open investigation threads, up to five complete
+ranked local lore/walkthrough sections under a 6,000-character budget, and one small
+target/object addendum. Location dossiers are cached in memory and duplicate
 packets are suppressed for five minutes. Mica uses canonical solutions privately,
 then asks a specific theory question or offers one spoiler-safe observation or
 experiment that advances the active puzzle.
-Startup and heartbeat turns contain no `localImage`. Phrases such as “look at
+Startup and explicit deep-lore turns contain no `localImage`. Phrases such as “look at
 this,” “can you see this?”, “what is that?”, “where am I?”, target questions,
 and feed questions remain immediate realtime turns and use telemetry plus shared
 context. Only an utterance containing the exact word `investigate` captures one
@@ -384,6 +385,37 @@ becomes due during realtime speech, traveler speech-stop and assistant
 audio-completion events preserve that pending heartbeat and its original
 deadline instead of re-arming a fresh cadence window; it runs after the normal
 quiet-floor interval.
+
+Version `0.1.0-beta.40` restores a single conversational owner after live
+beta.39 evidence showed realtime bridge speech competing with a second
+grounded answer, forced-floor handoffs, and degraded transcript boundaries.
+Realtime now owns greetings, banter, ordinary questions, location questions,
+and ordinary lore conversation end to end. Grounded Luna generation is
+reserved for exact-word `investigate`, explicit deep-explanation phrases,
+startup, and recovery; investigations and deep explanations use medium
+reasoning for lower latency. Proactive heartbeat speech is disabled while the
+lightweight realtime transcript watchdog remains active. The permanent Mica
+prompt includes their personal Hearthian engineering background and strict
+evidence rules: direct stable targets and canonical single-NPC evidence may be
+named, while probable or ambiguous identity fails closed and invites
+`investigate`. Fresh speech-onset context retains only useful location, target,
+NPC, dialogue, hazard, tool, signal, probe, and critical ship state, plus a
+small profile-bounded lore packet. The hard-coded `use maximum buffer` command
+has been removed from every prompt layer.
+
+Version `0.1.0-beta.41` replaces Realtime's thin two-by-650-character location
+retrieval with a structured current-location dossier. A stable location
+receives up to five complete ranked canonical sections under a 6,000-character
+budget plus one compact current-target/object addendum. When no stable location
+exists, up to four contextual fallback sections preserve useful breadth.
+The dossier labels confirmed shared facts separately from private recognition,
+keeps first-expedition private retrieval disabled, and makes the fresh location
+anchor authoritative over similarly named places, completed older objectives,
+and absent NPCs. A telemetry NPC name alone still cannot authorize invented
+roles, biographies, relationships, or motives. The cache identity now includes
+the complete location/area path plus stable target, target type, conversation
+partner, held item, and signal target so meaningful context changes prepare a
+new dossier without rebuilding unchanged local lore.
 
 Version `0.1.0-beta.28` repairs the beta.27 startup gate that could remain
 silent forever when the loop clock did not advance. Mica still cannot hear or

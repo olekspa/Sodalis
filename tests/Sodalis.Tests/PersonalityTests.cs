@@ -7,6 +7,33 @@ namespace Sodalis.Tests;
 public sealed class PersonalityTests
 {
     [Fact]
+    public void RealtimePromptsDoNotContainHardCodedMaximumBufferCommand()
+    {
+        var director = new MicaCharacterDirector();
+        const string command = "use maximum buffer before reply";
+
+        Assert.DoesNotContain(command, director.SessionPrompt);
+        Assert.DoesNotContain(command, director.CodexDeveloperInstructions);
+        Assert.DoesNotContain(
+            command,
+            director.BuildDeveloperRefresh(director.NextDirection()));
+    }
+
+    [Fact]
+    public void FullGenerationContractContainsIdentityStyleAndSpoilerBoundaries()
+    {
+        var contract = new MicaCharacterDirector().FullGenerationContract;
+
+        Assert.Contains("You are Mica", contract);
+        Assert.Contains("Personality and tone", contract);
+        Assert.Contains("Speaking", contract, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("disclosure boundary", contract);
+        Assert.Contains("Mica's own lore", contract);
+        Assert.Contains("firm identification", contract);
+        Assert.Contains("Proactive heartbeat speech is disabled", contract);
+    }
+
+    [Fact]
     public void LatencyBridgesVaryWithoutNarratingHiddenWork()
     {
         var director = new GroundedLatencyBridgeDirector();
@@ -294,7 +321,7 @@ public sealed class PersonalityTests
         Assert.Contains("# Long-session character lock", prompt);
         Assert.Contains("one spoken sentence", prompt);
         Assert.Contains("6 to 18", prompt);
-        Assert.Contains("5 to 14", prompt);
+        Assert.Contains("Proactive heartbeats are disabled", prompt);
         Assert.Contains("four to seven", prompt);
         Assert.Contains("Do not flirt unless", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Avoid stock bonding phrases", prompt);

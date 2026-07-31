@@ -91,19 +91,19 @@ public sealed class OwnedVoiceCoordinationTests
             GroundedTurnMode.Investigation,
             settings);
 
-        Assert.Equal(("gpt-5.6-luna", "medium", "high"), (
+        Assert.Equal(("gpt-5.6-luna", "xhigh", "high"), (
             heartbeat.Model,
             heartbeat.ReasoningEffort,
             heartbeat.ImageDetail));
-        Assert.Equal(("gpt-5.6-luna", "low", "high"), (
+        Assert.Equal(("gpt-5.6-luna", "medium", "high"), (
             conversation.Model,
             conversation.ReasoningEffort,
             conversation.ImageDetail));
-        Assert.Equal(("gpt-5.6-luna", "low", "high"), (
+        Assert.Equal(("gpt-5.6-luna", "xhigh", "high"), (
             look.Model,
             look.ReasoningEffort,
             look.ImageDetail));
-        Assert.Equal(("gpt-5.6-sol", "low", "high"), (
+        Assert.Equal(("gpt-5.6-luna", "medium", "high"), (
             investigate.Model,
             investigate.ReasoningEffort,
             investigate.ImageDetail));
@@ -436,7 +436,7 @@ public sealed class OwnedVoiceCoordinationTests
             GroundedTurnMode.Startup,
             new AppSettings());
 
-        Assert.Equal("medium", startup.ReasoningEffort);
+        Assert.Equal("xhigh", startup.ReasoningEffort);
         Assert.Equal(TimeSpan.FromSeconds(20), startup.Deadline);
         Assert.Equal((12, 8), (
             startup.RecentJournalLimit,
@@ -454,7 +454,7 @@ public sealed class OwnedVoiceCoordinationTests
             new AppSettings());
 
         Assert.Equal("recovery telemetry", recovery.Kind);
-        Assert.Equal("low", recovery.ReasoningEffort);
+        Assert.Equal("xhigh", recovery.ReasoningEffort);
         Assert.Equal(TimeSpan.FromSeconds(10), recovery.Deadline);
         Assert.Equal((4, 4), (
             recovery.RecentJournalLimit,

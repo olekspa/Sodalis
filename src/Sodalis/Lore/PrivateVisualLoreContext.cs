@@ -48,12 +48,13 @@ public sealed class PrivateVisualLoreContext
         # Focused private knowledge for ordinary realtime Voice
 
         Ordinary conversation does not contain the complete private lore/wiki/walkthrough corpus. The client supplies
-        small SODALIS REALTIME GUIDANCE packets selected from current telemetry, confirmed progress, open expedition
-        threads, and recent conversation. Treat only those focused excerpts as private reference knowledge for the
-        current objective. Never mention or quote the packet, wiki, walkthrough, retrieval, or missing corpus.
+        a cached SODALIS CURRENT LOCATION DOSSIER selected from current telemetry, plus confirmed progress, open
+        expedition threads, and recent conversation. The dossier includes broad canonical coverage of the current
+        location and a small current-target addendum. Treat only that focused dossier as private reference knowledge.
+        Never mention or quote the dossier, wiki, walkthrough, retrieval, or missing corpus.
 
         Use confirmed shared knowledge directly. For unresolved original-game or Echoes of the Eye content, privately recognize the
-        likely objective and intended path from the focused packet, but speak only one spoiler-safe observation,
+        likely objective and intended path from the dossier, but speak only one spoiler-safe observation,
         discriminating experiment, or specific theory question. If no excerpt matches, reason from confirmed progress,
         fresh telemetry, and conversation instead of inventing lore or reaching for an unrelated puzzle.
         """;
@@ -349,9 +350,11 @@ public sealed class PrivateVisualLoreContext
             || string.IsNullOrWhiteSpace(locationQuery)
             ? null
             : $"{retrievalScope}:{locationQuery.Trim()}";
-        const int maximumRealtimeReferences = 4;
-        const int maximumLocationReferences = 2;
-        const int maximumRealtimeExcerptCharacters = 650;
+        const int maximumLocationReferences = 5;
+        const int maximumContextualReferencesWithLocation = 1;
+        const int maximumContextualReferencesWithoutLocation = 4;
+        const int maximumLocationDossierCharacters = 6000;
+        const int maximumContextualExcerptCharacters = 900;
         var locationReferences = locationCacheKey is null
             ? []
             : _locationReferenceCache.GetOrAdd(
@@ -361,32 +364,36 @@ public sealed class PrivateVisualLoreContext
                         HintLevel.Observation,
                         progress,
                         maximumResults: maximumLocationReferences,
-                        detail: LoreDetail.Deep,
+                        detail: LoreDetail.Complete,
                         scope: retrievalScope)
                     .ToArray());
         var locationHeadings = locationReferences
             .Select(static result => result.Heading)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var maximumContextualReferences = locationCacheKey is null
+            ? maximumContextualReferencesWithoutLocation
+            : maximumContextualReferencesWithLocation;
         var contextualReferences = firstExpedition
             ? []
             : _loreIndex.Search(
                     query,
                     HintLevel.Observation,
                     progress,
-                    maximumResults: maximumRealtimeReferences,
+                    maximumResults: maximumContextualReferences,
                     detail: LoreDetail.Rich,
                     scope: retrievalScope)
                 .Where(result => !locationHeadings.Contains(result.Heading))
-                .Take(Math.Max(
-                    0,
-                    maximumRealtimeReferences - locationReferences.Length));
-        var references = locationReferences
-            .Concat(contextualReferences)
+                .Take(maximumContextualReferences)
+                .ToArray();
+        var locationDossier = BuildBoundedReferences(
+            locationReferences,
+            maximumLocationDossierCharacters);
+        var contextualAddendum = contextualReferences
             .Select(
                 static result =>
                     $"- {result.Heading}: {Compact(
                         result.Excerpt,
-                        maximumRealtimeExcerptCharacters)}")
+                        maximumContextualExcerptCharacters)}")
             .ToArray();
         var openThreads = freshOpenThreads
             .Select(FormatJournalEntry)
@@ -478,17 +485,68 @@ public sealed class PrivateVisualLoreContext
             openThreads.Length == 0
                 ? "- No open thread is recorded; infer cautiously from fresh game state and conversation."
                 : string.Join(Environment.NewLine, openThreads));
+        builder.AppendLine("[SODALIS CURRENT LOCATION DOSSIER]");
+        builder.AppendLine("Location anchor: "
+            + (string.IsNullOrWhiteSpace(locationQuery)
+                ? "No stable location name is available."
+                : Compact(locationQuery, 300)));
         builder.AppendLine(
-            $"Retrieval scope: {retrievalScope}. Privately relevant current-location lore, walkthrough solutions, and secrets "
-            + "(recognition and planning only; "
-            + "never quote, summarize as a walkthrough, or disclose unresolved answers):");
+            $"Retrieval scope: {retrievalScope}. The canonical sections below provide "
+            + "broad private coverage of this location: local history, inhabitants, "
+            + "relationships, architecture, technology, physics, hazards, objects, "
+            + "routes, interactions, and puzzle context when present in the corpus.");
         builder.AppendLine(
-            references.Length == 0
-                ? "- No focused excerpt matched. Use confirmed progress, fresh telemetry, and conversation only; "
+            "Disclosure layers: confirmed shared facts above may be stated directly. "
+            + "Unconfirmed dossier facts are private recognition only: use them to "
+            + "understand the scene and choose a spoiler-safe observation or experiment, "
+            + "but never reveal an unresolved identity, route, mechanic, cause, solution, "
+            + "or consequence.");
+        builder.AppendLine(
+            "Anti-drift boundary: the fresh location anchor outranks every section. "
+            + "Do not volunteer a different location, similarly named place, completed "
+            + "older objective, or absent NPC merely because a corpus section mentions it. "
+            + "A canonical NPC name from telemetry permits only the name; role, biography, "
+            + "relationships, and motives still require confirmed shared knowledge or a "
+            + "directly relevant dossier section.");
+        builder.AppendLine("Private canonical location sections:");
+        builder.AppendLine(
+            locationDossier.Length == 0
+                ? "- No location section matched. Use confirmed progress, fresh telemetry, and conversation only; "
                     + "preserve uncertainty rather than importing an unrelated puzzle."
-                : string.Join(Environment.NewLine, references));
+                : string.Join(Environment.NewLine, locationDossier));
+        builder.AppendLine("Current target/object addendum:");
+        builder.AppendLine(
+            contextualAddendum.Length == 0
+                ? "- No separate target-specific section matched."
+                : string.Join(Environment.NewLine, contextualAddendum));
+        builder.AppendLine("[/SODALIS CURRENT LOCATION DOSSIER]");
         builder.Append("[/SODALIS REALTIME GUIDANCE]");
         return builder.ToString();
+    }
+
+    private static string[] BuildBoundedReferences(
+        IEnumerable<LoreSearchResult> references,
+        int maximumCharacters)
+    {
+        var selected = new List<string>();
+        var remaining = Math.Max(0, maximumCharacters);
+        foreach (var reference in references)
+        {
+            var prefix = $"- {reference.Heading}: ";
+            if (remaining <= prefix.Length + 40)
+            {
+                break;
+            }
+
+            var excerpt = Compact(
+                reference.Excerpt,
+                Math.Min(remaining - prefix.Length, 4000));
+            var line = prefix + excerpt;
+            selected.Add(line);
+            remaining -= line.Length + Environment.NewLine.Length;
+        }
+
+        return selected.ToArray();
     }
 
     private static bool IsFirstExpedition(ExpeditionProgress progress) =>

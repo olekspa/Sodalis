@@ -4,6 +4,26 @@ namespace Sodalis.Tests;
 
 public sealed class GroundedVoiceTests
 {
+    [Theory]
+    [InlineData("Give me a deep dive on the Nomai.")]
+    [InlineData("Explain this in detail.")]
+    [InlineData("Tell me the whole story.")]
+    [InlineData("Keep talking about the gravity cannon.")]
+    public void ExplicitDeepLorePhrasesUseGroundedGeneration(string transcript)
+    {
+        Assert.True(DeepLoreRequestDetector.IsRequest(transcript));
+    }
+
+    [Theory]
+    [InlineData("Who is Slate?")]
+    [InlineData("What does this machine do?")]
+    [InlineData("Tell me about Timber Hearth.")]
+    [InlineData("Why is gravity weaker here?")]
+    public void OrdinaryLoreQuestionsRemainRealtime(string transcript)
+    {
+        Assert.False(DeepLoreRequestDetector.IsRequest(transcript));
+    }
+
     [Fact]
     public async Task ResponseTrackerWaitsForLateAgentMessageAfterTurnCompletion()
     {

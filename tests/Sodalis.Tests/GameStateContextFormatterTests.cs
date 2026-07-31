@@ -172,7 +172,7 @@ public sealed class GameStateContextFormatterTests
     }
 
     [Fact]
-    public void MultipleNearbyNpcsRemainTentative()
+    public void MultipleNearbyNpcsFailClosed()
     {
         var baseline = Snapshot(Now.AddSeconds(-1));
         var snapshot = baseline with
@@ -190,11 +190,12 @@ public sealed class GameStateContextFormatterTests
 
         Assert.Contains("Identity evidence: NEARBY-AMBIGUOUS", context);
         Assert.Contains("6m; the nearest is Slate", context);
-        Assert.Contains("tentative candidate", context);
+        Assert.Contains("Do not say the candidate name", context);
+        Assert.Contains("exact word investigate", context);
     }
 
     [Fact]
-    public void ReadableNpcHierarchyNameIsOnlyProbable()
+    public void ReadableNpcHierarchyNameFailsClosed()
     {
         var baseline = Snapshot(Now.AddSeconds(-1));
         var snapshot = baseline with
@@ -209,11 +210,12 @@ public sealed class GameStateContextFormatterTests
         var context = Format(snapshot);
 
         Assert.Contains("Identity evidence: PROBABLE", context);
-        Assert.Contains("Say \"likely\" or \"should be\"", context);
+        Assert.Contains("Do not say the candidate name", context);
+        Assert.Contains("exact word investigate", context);
     }
 
     [Fact]
-    public void UnnamedNpcProducesAmbiguousCandidateGuidance()
+    public void UnnamedNpcFailsClosed()
     {
         var baseline = Snapshot(Now.AddSeconds(-1));
         var snapshot = baseline with
@@ -226,7 +228,8 @@ public sealed class GameStateContextFormatterTests
         var context = Format(snapshot);
 
         Assert.Contains("Identity evidence: AMBIGUOUS", context);
-        Assert.Contains("short candidate list", context);
+        Assert.Contains("Do not infer a candidate", context);
+        Assert.Contains("exact word investigate", context);
     }
 
     [Fact]

@@ -36,10 +36,10 @@ public sealed class AppSettings
     public string OwnedVoiceRealtimeVersion { get; init; } = "v3";
     public string OwnedVoiceGroundedModel { get; init; } = "gpt-5.6-luna";
     public string OwnedVoiceLookModel { get; init; } = "gpt-5.6-luna";
-    public string OwnedVoiceInvestigationModel { get; init; } = "gpt-5.6-sol";
-    public string OwnedVoiceHeartbeatReasoningEffort { get; init; } = "medium";
-    public string OwnedVoiceLookReasoningEffort { get; init; } = "low";
-    public string OwnedVoiceInvestigationReasoningEffort { get; init; } = "low";
+    public string OwnedVoiceInvestigationModel { get; init; } = "gpt-5.6-luna";
+    public string OwnedVoiceHeartbeatReasoningEffort { get; init; } = "xhigh";
+    public string OwnedVoiceLookReasoningEffort { get; init; } = "xhigh";
+    public string OwnedVoiceInvestigationReasoningEffort { get; init; } = "medium";
     public int OwnedVoiceHeartbeatDeadlineSeconds { get; init; } = 24;
     public int OwnedVoiceLookDeadlineSeconds { get; init; } = 12;
     public int OwnedVoiceInvestigationDeadlineSeconds { get; init; } = 90;
@@ -212,5 +212,5 @@ public sealed class AppSettings
     }
 
     private static bool IsReasoningEffort(string value) =>
-        value is "low" or "medium" or "high" or "max";
+        value is "low" or "medium" or "high" or "xhigh" or "max";
 }

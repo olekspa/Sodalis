@@ -49,11 +49,11 @@ internal enum OwnedVoiceStartKind
 
 public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 {
-    // Realtime owns ordinary traveler conversation. The isolated grounded
-    // generator remains available for exact-word investigate turns, startup,
-    // recovery, and scheduled telemetry work, but finalized ordinary speech is
-    // never queued to it.
+    // Realtime owns ordinary traveler conversation end to end. The isolated
+    // grounded generator and speech lane are reserved for exact-word
+    // investigation turns and startup/recovery speech.
     private static bool UsesGroundedConversationTurns => false;
+    private static bool ProactiveHeartbeatsEnabled => false;
     internal const string GroundedSpeechTransportPrompt =
         """
         You are Mica's dedicated grounded-speech renderer. No microphone is
@@ -72,9 +72,11 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         TimeSpan.FromMinutes(5);
     private static readonly TimeSpan ProvisionalInvestigationCommitTimeout =
         TimeSpan.FromSeconds(3);
-    private const string StartupRecapReasoningEffort = "max";
+    private const string StartupRecapReasoningEffort = "xhigh";
     private const int MaximumRecentRealtimeTranscriptEntries = 4;
     private const int MaximumRecentRealtimeTranscriptCharacters = 320;
+    private const int MaximumHeartbeatTravelerTranscriptEntries = 16;
+    private const int MaximumHeartbeatTravelerTranscriptCharacters = 800;
 
     private sealed class AutomaticVisualTurnState(
         CancellationTokenSource cancellation)
@@ -163,6 +165,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         _pendingSpeechRequests = new(StringComparer.Ordinal);
     private string _selectedGroundedModel = IntelligenceModel;
     private readonly Queue<string> _recentRealtimeTranscript = new();
+    private readonly Queue<string> _recentHeartbeatTravelerTranscript = new();
     private readonly object _stateGate = new();
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private readonly SemaphoreSlim _groundedTurnGate = new(1, 1);
@@ -314,7 +317,10 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             _random.Next);
         _log.MessageWritten += OnLogMessageWritten;
         _lastConversationalActivityAt = DateTimeOffset.UtcNow;
-        ArmHeartbeat(_lastConversationalActivityAt);
+        if (ProactiveHeartbeatsEnabled)
+        {
+            ArmHeartbeat(_lastConversationalActivityAt);
+        }
     }
 
     public event EventHandler<OwnedVoiceUnexpectedlyStoppedEventArgs>?
@@ -472,7 +478,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                         ["project_doc_max_bytes"] = 0,
                         ["notify"] = Array.Empty<string>(),
                         ["developer_instructions"] =
-                            _characterDirector.CodexDeveloperInstructions
+                            _characterDirector.FullGenerationContract
                             + Environment.NewLine
                             + _visualLoreContext.BuildRealtimeDeveloperInstructions(),
                     },
@@ -507,7 +513,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                             _settings.OwnedVoiceGroundedProjectDocMaxBytes,
                         ["notify"] = Array.Empty<string>(),
                         ["developer_instructions"] =
-                            _characterDirector.CodexDeveloperInstructions
+                            _characterDirector.FullGenerationContract
                             + Environment.NewLine
                             + _visualLoreContext.BuildInterpreterDeveloperInstructions(),
                     },
@@ -738,9 +744,9 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                     "vad.server-default",
                     Mode: "server_default",
                     Reason: "app-server-compatible"));
-            // Realtime owns ordinary conversation in the current architecture.
-            // Start it audible; grounded introduction/investigation speech mutes
-            // it explicitly while the higher-priority lane owns the floor.
+            // Realtime owns ordinary conversation. Grounded investigation and
+            // startup speech mute this lane only while their higher-priority
+            // exact-speech delivery owns the floor.
             await _webRtc.SetOutputMutedAsync(false, _runCancellation.Token);
             Interlocked.Exchange(ref _realtimeOutputMuted, 0);
 
@@ -763,7 +769,10 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 allowBargeIn: false,
                 endOnOutputCompletion: false);
             _lastConversationalActivityAt = DateTimeOffset.UtcNow;
-            ArmHeartbeat(_lastConversationalActivityAt);
+            if (ProactiveHeartbeatsEnabled)
+            {
+                ArmHeartbeat(_lastConversationalActivityAt);
+            }
             _microphonePump = Task.Run(
                 () => PumpMicrophoneAsync(_runCancellation.Token),
                 CancellationToken.None);
@@ -984,6 +993,11 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 return;
             }
 
+            if (!ProactiveHeartbeatsEnabled)
+            {
+                continue;
+            }
+
             var floor = _voiceFloor.Snapshot();
             var blockedReason =
                 Volatile.Read(ref _travelerSpeaking) != 0
@@ -1176,6 +1190,11 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 BuildTelemetryContext(includeIdentityEvidence: false)
                 + Environment.NewLine
                 + Environment.NewLine
+                + (profile.Mode == GroundedTurnMode.Heartbeat
+                    ? BuildHeartbeatTravelerTranscriptContext()
+                        + Environment.NewLine
+                        + Environment.NewLine
+                    : "")
                 + BuildRecentRealtimeContext()
                 + Environment.NewLine
                 + Environment.NewLine
@@ -2950,6 +2969,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             _realtimeTranscriptWatchdog.ObserveLocalSpeech(
                 onsetAt,
                 Interlocked.Read(ref _realtimeInputBytesForwarded));
+            _ = RestoreRealtimeOutputAsync(forceForTravelerTurn: true);
             _ = PushTelemetryContextAsync(
                 "local-traveler-speech",
                 forceAppend: true,
@@ -3085,6 +3105,15 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 case "thread/realtime/transcript/delta":
                     if (MatchesCurrentThread(eventArgs.Parameters))
                     {
+                        // Any transcript activity from the live realtime session
+                        // proves that its server path is still responsive. This
+                        // includes assistant output produced from locally
+                        // forwarded microphone audio when the backend omits user
+                        // VAD/transcript events. Without this reset, five normal
+                        // exchanges can be mistaken for a stalled input path and
+                        // the watchdog can rebuild WebRTC mid-reply.
+                        _realtimeTranscriptWatchdog
+                            .ObserveServerSpeechOrTranscript();
                         _lastConversationalActivityAt = DateTimeOffset.UtcNow;
                         MuteProvisionalVisualTranscript(eventArgs.Parameters);
                     }
@@ -4075,9 +4104,9 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             _lastQueuedTranscript = transcript;
             _lastQueuedTranscriptAt = now;
         }
-
         var visualMode = VisualRequestDetector.Classify(transcript);
         var visualRequest = visualMode != VisualRequestMode.None;
+        var deepLoreRequest = DeepLoreRequestDetector.IsRequest(transcript);
         PreemptAutomaticVisualTurn(transcript, visualRequest);
         if (!visualRequest)
         {
@@ -4094,11 +4123,14 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 _sessionTelemetry.RecordRealtimeTravelerTurn();
             }
             _log.Info(
-                UsesGroundedConversationTurns
-                    ? $"Finalized ordinary traveler transcript will be grounded "
+                deepLoreRequest
+                    ? $"Finalized substantial lore request will be grounded "
                         + $"({CountWords(transcript)} words)."
-                    : $"Finalized ordinary traveler transcript remains in realtime "
-                        + $"({CountWords(transcript)} words).");
+                    : UsesGroundedConversationTurns
+                        ? $"Finalized ordinary traveler transcript will be grounded "
+                            + $"({CountWords(transcript)} words)."
+                        : $"Finalized ordinary traveler transcript remains in realtime "
+                            + $"({CountWords(transcript)} words).");
         }
         else
         {
@@ -4131,7 +4163,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             }
         }
 
-        if (!GroundedTravelerRoutingPolicy.ShouldGround(
+        if (!deepLoreRequest
+            && !GroundedTravelerRoutingPolicy.ShouldGround(
                 UsesGroundedConversationTurns,
                 visualMode))
         {
@@ -4151,13 +4184,6 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             Interlocked.Decrement(ref _pendingUserTranscripts);
             return;
         }
-        if (visualMode == VisualRequestMode.None)
-        {
-            TryStartConversationFiller(
-                transcript,
-                revision.UtteranceId);
-        }
-
         _log.Info(
             replacedQueuedTranscript
                 ? $"Queued grounded traveler transcript behind an active request "
@@ -5511,7 +5537,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
     }
 
     private async Task RestoreRealtimeOutputAsync(
-        bool allowDuringInvestigation = false)
+        bool allowDuringInvestigation = false,
+        bool forceForTravelerTurn = false)
     {
         // Introduction/grounded/investigation speech owns the floor from the
         // instant it is queued until its separate speech lane completes.
@@ -5525,7 +5552,8 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         {
             return;
         }
-        if (RealtimeOutputRestorePolicy.ShouldSkip(
+        if (!forceForTravelerTurn
+            && RealtimeOutputRestorePolicy.ShouldSkip(
                 UsesGroundedConversationTurns,
                 _pendingSpeechRequests.IsEmpty,
                 Volatile.Read(ref _latencyBridgeInProgress) != 0))
@@ -6065,6 +6093,9 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             + Environment.NewLine
             + """
               [IMMEDIATE REALTIME RESPONSE RULE]
+              Realtime owns this ordinary conversational turn. Answer the
+              traveler's completed meaning directly; no second substantive answer
+              is being prepared unless the exact word investigate was used.
               Never speak, quote, recite, or paraphrase any portion of the traveler's
               incoming transcript before answering. Start with Mica's new reaction,
               answer, inference, disagreement, or proposed experiment. The traveler
@@ -6095,7 +6126,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             {
                 telemetryEvent.Type,
                 telemetryEvent.EventId,
-                reason = "grounded-heartbeat-owns-proactive-game-state",
+                reason = "proactive-speech-disabled-context-refreshes-at-traveler-speech",
             });
     }
 
@@ -6313,7 +6344,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         return string.Join(
             "|",
             _paths.ActiveProfileKey,
-            BuildRealtimeLocationQuery() ?? "unknown-location",
+            BuildRealtimeDossierAnchor(),
             BuildRealtimeLoreScope(),
             FileVersion(_paths.ProgressReadFile),
             FileVersion(_paths.JournalReadFile));
@@ -6364,6 +6395,25 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         finally
         {
             _realtimeGuidanceRefreshGate.Release();
+        }
+    }
+
+    private void RememberHeartbeatTravelerTranscript(string text)
+    {
+        text = text.Trim();
+        if (text.Length > MaximumHeartbeatTravelerTranscriptCharacters)
+        {
+            text = text[..MaximumHeartbeatTravelerTranscriptCharacters];
+        }
+
+        lock (_stateGate)
+        {
+            _recentHeartbeatTravelerTranscript.Enqueue($"traveler: {text}");
+            while (_recentHeartbeatTravelerTranscript.Count
+                > MaximumHeartbeatTravelerTranscriptEntries)
+            {
+                _recentHeartbeatTravelerTranscript.Dequeue();
+            }
         }
     }
 
@@ -6499,6 +6549,24 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
             : string.Join(" ", parts.Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
+    private string BuildRealtimeDossierAnchor()
+    {
+        var snapshot = _telemetry?.GetCurrentGameState();
+        return string.Join(
+            " > ",
+            new[]
+            {
+                BuildRealtimeLocationQuery(),
+                snapshot?.Interaction?.LookTargetName,
+                snapshot?.Interaction?.LookTargetType,
+                snapshot?.Interaction?.ConversationPartner,
+                snapshot?.Tools?.HeldItem,
+                snapshot?.Tools?.SignalTarget,
+            }
+            .Where(static value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase));
+    }
+
     private LoreRetrievalScope BuildRealtimeLoreScope()
     {
         var location = _telemetry?.GetCurrentGameState()?.Location;
@@ -6568,6 +6636,29 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
                 + "are never evidence for the current frame.\n"
                 + string.Join(Environment.NewLine, _recentRealtimeTranscript)
                 + "\n[/RECENT EXPEDITION RADIO]";
+        }
+    }
+
+    private string BuildHeartbeatTravelerTranscriptContext()
+    {
+        lock (_stateGate)
+        {
+            if (_recentHeartbeatTravelerTranscript.Count == 0)
+            {
+                return "[PLAYER SPEECH BEFORE HEARTBEAT]\n"
+                    + "No committed player transcript is available.\n"
+                    + "[/PLAYER SPEECH BEFORE HEARTBEAT]";
+            }
+
+            return "[PLAYER SPEECH BEFORE HEARTBEAT — authoritative conversation]\n"
+                + "These are the player's latest committed utterances, questions, "
+                + "requests, corrections, and theories immediately preceding this "
+                + "heartbeat. Address their newest unresolved meaning before older "
+                + "journal threads or proactive topics.\n"
+                + string.Join(
+                    Environment.NewLine,
+                    _recentHeartbeatTravelerTranscript)
+                + "\n[/PLAYER SPEECH BEFORE HEARTBEAT]";
         }
     }
 
@@ -6757,6 +6848,7 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
         lock (_stateGate)
         {
             _recentRealtimeTranscript.Clear();
+            _recentHeartbeatTravelerTranscript.Clear();
             _provisionalUserTranscript = "";
             _promotedProvisionalTranscript = null;
             _promotedProvisionalTranscriptAt = default;
@@ -6866,6 +6958,11 @@ public sealed class SodalisOwnedVoiceService : IAsyncDisposable
 
     private void ObserveConversationCompleted(DateTimeOffset now)
     {
+        if (!ProactiveHeartbeatsEnabled)
+        {
+            return;
+        }
+
         if (_heartbeatScheduler.ObserveConversationCompleted(now))
         {
             // A due heartbeat remains queued while realtime conversation owns

@@ -29,10 +29,10 @@ public sealed class ConfigurationTests
         Assert.Equal(0.78, settings.VisualCenterCropHeightRatio);
         Assert.Equal("gpt-5.6-luna", settings.OwnedVoiceGroundedModel);
         Assert.Equal("gpt-5.6-luna", settings.OwnedVoiceLookModel);
-        Assert.Equal("gpt-5.6-sol", settings.OwnedVoiceInvestigationModel);
-        Assert.Equal("medium", settings.OwnedVoiceHeartbeatReasoningEffort);
-        Assert.Equal("low", settings.OwnedVoiceLookReasoningEffort);
-        Assert.Equal("low", settings.OwnedVoiceInvestigationReasoningEffort);
+        Assert.Equal("gpt-5.6-luna", settings.OwnedVoiceInvestigationModel);
+        Assert.Equal("xhigh", settings.OwnedVoiceHeartbeatReasoningEffort);
+        Assert.Equal("xhigh", settings.OwnedVoiceLookReasoningEffort);
+        Assert.Equal("medium", settings.OwnedVoiceInvestigationReasoningEffort);
         Assert.Equal(24, settings.OwnedVoiceHeartbeatDeadlineSeconds);
         Assert.Equal(12, settings.OwnedVoiceLookDeadlineSeconds);
         Assert.Equal(8, settings.OwnedVoiceMaximumEvidenceAgeSeconds);

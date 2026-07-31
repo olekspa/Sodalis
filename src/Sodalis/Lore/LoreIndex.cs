@@ -14,6 +14,7 @@ public enum LoreDetail
     Brief,
     Rich,
     Deep,
+    Complete,
 }
 
 public enum LoreRetrievalScope
@@ -227,8 +228,21 @@ public sealed partial class LoreIndex
             LoreDetail.Brief => 420,
             LoreDetail.Rich => 900,
             LoreDetail.Deep => 1400,
+            LoreDetail.Complete => 4000,
             _ => 420,
         };
+        if (detail == LoreDetail.Complete)
+        {
+            var complete = WhitespaceRegex().Replace(content.Trim(), " ");
+            if (complete.Length <= limit)
+            {
+                return complete;
+            }
+
+            var completeCutoff = complete.LastIndexOf(' ', limit);
+            return complete[..Math.Max(1, completeCutoff)] + "â€¦";
+        }
+
         var paragraphCount = detail switch
         {
             LoreDetail.Brief => 1,

@@ -65,3 +65,18 @@ public static partial class VisualRequestDetector
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PartialStandaloneInvestigationAsrVariant();
 }
+
+public static partial class DeepLoreRequestDetector
+{
+    public static bool IsRequest(string transcript) =>
+        !string.IsNullOrWhiteSpace(transcript)
+        && DeepLorePhrase().IsMatch(transcript);
+
+    [GeneratedRegex(
+        @"\b(?:deep dive|explain (?:it |that |this )?in detail|"
+        + @"full (?:story|history|explanation|lore)|"
+        + @"tell me (?:the )?(?:whole|full) (?:story|history)|"
+        + @"keep talking about|give me (?:a )?(?:detailed|deep) explanation)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DeepLorePhrase();
+}

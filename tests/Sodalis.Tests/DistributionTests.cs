@@ -150,27 +150,29 @@ public sealed class DistributionTests
             "UsesGroundedConversationTurns => true",
             service);
         Assert.DoesNotContain(
-            "var fillerStarted",
-            service);
-        Assert.DoesNotContain(
             "TryStartProvisionalInvestigationFillerAfterDebounceAsync",
             service);
         Assert.DoesNotContain(
             "_ = MuteRealtimeOutputForVisualAsync(revision.UtteranceId);",
             service);
         Assert.Contains("GroundedSpeechTransportPrompt", service);
-        Assert.Contains("_groundedSpeechWebRtc", service);
-        Assert.Contains("OnGroundedSpeechOutputActivityChanged", service);
-        Assert.Contains(
-            "heartbeat.conversation-context-committed",
-            service);
-        Assert.Contains(
-            "RememberConversationTranscript(\n                    \"assistant-heartbeat\"",
-            service.Replace("\r\n", "\n", StringComparison.Ordinal));
         Assert.Equal(
             2,
-            Regex.Matches(service, @"TryStartConversationFiller\(").Count);
-        Assert.Contains("revision.UtteranceId);", service);
+            Regex.Matches(
+                service,
+                @"_characterDirector\.FullGenerationContract").Count);
+        Assert.Contains(
+            "[\"developer_instructions\"] =\n"
+                + "                            GroundedSpeechTransportPrompt",
+            service.Replace("\r\n", "\n", StringComparison.Ordinal));
+        Assert.Contains("_groundedSpeechWebRtc", service);
+        Assert.Contains("OnGroundedSpeechOutputActivityChanged", service);
+        Assert.Contains("ProactiveHeartbeatsEnabled => false", service);
+        Assert.DoesNotContain(
+            "RememberHeartbeatTravelerTranscript(transcript)",
+            service);
+        Assert.Single(
+            Regex.Matches(service, @"TryStartConversationFiller\("));
         Assert.Contains("await SilenceRealtimeOutputAsync();", service);
     }
 
